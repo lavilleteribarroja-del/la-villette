@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Villette</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{ink:'#12263f',paprika:'#c8321e',saffron:'#e8a317',mist:'#f3f6f9'},fontFamily:{sans:['"Bricolage Grotesque"','system-ui','sans-serif']}}}}
+</script>
+<style type="text/tailwindcss">
+.inp{@apply w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ink/40 focus:border-ink}
+.lbl{@apply block text-sm font-medium text-slate-700 mb-1}
+.qb{@apply w-7 h-7 rounded-full border border-slate-300 hover:bg-slate-100 font-bold leading-none}
+.btn{@apply rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed}
+.tab{@apply px-4 py-2.5 text-sm font-semibold rounded-t-lg whitespace-nowrap text-slate-300 hover:text-white}
+.tab.on{@apply bg-mist text-ink}
+</style>
+</head>
+<body class="bg-mist text-slate-800 font-sans min-h-screen">
+
+<!-- ============ CABECERA ============ -->
+<header class="bg-ink text-white pt-5">
+  <div class="max-w-6xl mx-auto px-4 pb-4 flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 id="hName" class="text-3xl sm:text-4xl font-extrabold tracking-tight"></h1>
+      <p id="hSlogan" class="text-saffron mt-1"></p>
+    </div>
+    <div class="text-sm text-slate-300 sm:text-right">
+      <p id="hHours"></p>
+      <p id="hZone"></p>
+    </div>
+  </div>
+  <nav id="tabs" class="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto"></nav>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 py-6">
+
+<!-- ============ VISTA CLIENTE: CARTA Y PEDIDOS ============ -->
+<section id="v-menu">
+  <div id="closedOrders" class="hidden mb-5 rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm font-medium">
+    La cocina está cerrada ahora mismo. Puedes mirar la carta, pero no se aceptan pedidos hasta que reabramos.
+  </div>
+  <div class="grid lg:grid-cols-3 gap-6 items-start">
+    <div class="lg:col-span-2">
+      <input id="search" type="search" class="inp mb-3" placeholder="Buscar en la carta (ej: tikka, pizza, naan)" aria-label="Buscar en la carta">
+      <div id="groups" class="flex gap-2 flex-wrap mb-2"></div>
+      <div id="filters" class="flex gap-2 flex-wrap mb-2"></div>
+      <p id="catNote" class="text-sm text-slate-600 mb-3 min-h-[1.25rem]"></p>
+      <div id="menuGrid" class="grid sm:grid-cols-2 gap-3"></div>
+    </div>
+
+    <aside id="cart" class="bg-white rounded-2xl border border-slate-200 p-4 lg:sticky lg:top-4">
+      <h2 class="text-xl font-bold text-ink mb-3">Tu pedido</h2>
+      <div class="grid grid-cols-2 gap-2 mb-3" id="typeBtns">
+        <button data-act="type" data-t="delivery" class="btn border"></button>
+        <button data-act="type" data-t="pickup" class="btn border"></button>
+      </div>
+      <div id="cartItems"></div>
+      <div id="cartTotals" class="py-3 text-sm space-y-1"></div>
+
+      <label class="lbl" for="oNote">Nota para la cocina</label>
+      <textarea id="oNote" rows="2" class="inp mb-3" placeholder="Ej: sin cebolla, llamar al llegar"></textarea>
+
+      <div class="space-y-3">
+        <div><label class="lbl" for="oName">Nombre</label><input id="oName" class="inp" autocomplete="name"></div>
+        <div><label class="lbl" for="oPhone">Teléfono</label><input id="oPhone" type="tel" class="inp" autocomplete="tel"></div>
+        <div id="addrWrap"><label class="lbl" for="oAddr">Dirección completa</label><input id="oAddr" class="inp" placeholder="Calle, número, piso, puerta" autocomplete="street-address"></div>
+        <div><label class="lbl" for="oPay">Pago al recibir o recoger</label>
+          <select id="oPay" class="inp"><option>Efectivo</option><option>Datáfono / Tarjeta en entrega</option></select></div>
+      </div>
+      <p id="orderErr" class="text-sm text-red-700 mt-3 min-h-[1.25rem]" role="alert"></p>
+      <button id="orderBtn" data-act="placeOrder" class="btn bg-paprika text-white hover:bg-red-800 w-full mt-1 py-3">Confirmar pedido</button>
+      <p class="text-xs text-slate-500 mt-2 text-center">No se paga online: cobramos al entregar o en el local.</p>
+    </aside>
+  </div>
+  <a href="#cart" id="fab" class="lg:hidden fixed bottom-4 right-4 bg-paprika text-white font-semibold rounded-full shadow-lg px-5 py-3 text-sm">Ver pedido</a>
+</section>
+
+<!-- ============ VISTA CLIENTE: RESERVAS ============ -->
+<section id="v-book" class="hidden max-w-xl mx-auto">
+  <div id="closedBook" class="hidden mb-5 rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm font-medium">
+    Las reservas están cerradas temporalmente. Llámanos por teléfono si necesitas mesa.
+  </div>
+  <div class="bg-white rounded-2xl border border-slate-200 p-5">
+    <h2 class="text-xl font-bold text-ink mb-4">Reservar mesa</h2>
+    <div class="grid sm:grid-cols-2 gap-3">
+      <div><label class="lbl" for="rName">Nombre</label><input id="rName" class="inp" autocomplete="name"></div>
+      <div><label class="lbl" for="rPhone">Teléfono</label><input id="rPhone" type="tel" class="inp" autocomplete="tel"></div>
+      <div><label class="lbl" for="rPeople">Personas</label><input id="rPeople" type="number" min="1" max="20" value="2" class="inp"></div>
+      <div><label class="lbl" for="rDate">Fecha</label><input id="rDate" type="date" class="inp"></div>
+      <div class="sm:col-span-2"><label class="lbl" for="rTime">Hora</label><select id="rTime" class="inp"></select></div>
+      <div class="sm:col-span-2"><label class="lbl" for="rNote">Notas</label><textarea id="rNote" rows="2" class="inp" placeholder="Ej: trona, terraza, cumpleaños"></textarea></div>
+    </div>
+    <p id="bookErr" class="text-sm text-red-700 mt-3 min-h-[1.25rem]" role="alert"></p>
+    <button id="bookBtn" data-act="placeBooking" class="btn bg-paprika text-white hover:bg-red-800 w-full py-3">Solicitar reserva</button>
+    <p class="text-xs text-slate-500 mt-2 text-center">Te confirmaremos la reserva por teléfono.</p>
+  </div>
+</section>
+
+<!-- ============ VISTA RESTAURANTE ============ -->
+<section id="v-admin" class="hidden">
+  <div id="adminLogin" class="max-w-sm mx-auto bg-white rounded-2xl border border-slate-200 p-5">
+    <h2 class="text-xl font-bold text-ink mb-3">Acceso al panel</h2>
+    <div id="emailWrap" class="hidden mb-2"><label class="lbl" for="pwEmail">Email del restaurante</label><input id="pwEmail" type="email" class="inp" autocomplete="username"></div>
+    <label class="lbl" for="pw">Contraseña</label>
+    <input id="pw" type="password" class="inp mb-2" autocomplete="current-password">
+    <p id="pwErr" class="text-sm text-red-700 min-h-[1.25rem]" role="alert"></p>
+    <button data-act="login" class="btn bg-ink text-white hover:bg-slate-900 w-full">Entrar</button>
+  </div>
+
+  <div id="adminPanel" class="hidden space-y-6">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 grid md:grid-cols-4 gap-3 items-end">
+      <p id="modeInfo" class="md:col-span-4 text-sm"></p>
+      <button id="tgKitchen" data-act="toggle" data-k="kitchenOpen" class="btn text-white"></button>
+      <button id="tgBook" data-act="toggle" data-k="bookingOpen" class="btn text-white"></button>
+      <button id="soundBtn" data-act="sound" class="btn border border-slate-300 hover:bg-slate-50"></button>
+      <button data-act="logout" class="btn border border-slate-300 hover:bg-slate-50">Cerrar sesión</button>
+      <div class="md:col-span-2 flex gap-2 items-end">
+        <div class="flex-1"><label class="lbl" for="nameInput">Nombre del restaurante</label><input id="nameInput" class="inp"></div>
+        <button data-act="saveName" class="btn bg-ink text-white">Guardar</button>
+      </div>
+      <div class="md:col-span-2 flex gap-2 justify-end">
+        <button id="seedBtn" data-act="seed" class="btn border border-slate-300 hover:bg-slate-50">Restablecer datos de prueba</button>
+        <button data-act="wipe" class="btn border border-red-300 text-red-700 hover:bg-red-50">Borrar todo</button>
+      </div>
+    </div>
+
+    <div class="grid xl:grid-cols-2 gap-6 items-start">
+      <div>
+        <h2 class="text-xl font-bold text-ink mb-3">Pedidos <span id="ordCount" class="text-sm font-medium text-slate-500"></span></h2>
+        <div id="ordersList" class="space-y-3"></div>
+      </div>
+      <div>
+        <h2 class="text-xl font-bold text-ink mb-3">Reservas <span id="resCount" class="text-sm font-medium text-slate-500"></span></h2>
+        <div id="resList" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- Ventana de confirmación -->
+<div id="modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
+    <div id="modalBody"></div>
+    <button data-act="closeModal" class="btn bg-ink text-white w-full mt-4">Entendido</button>
+  </div>
+</div>
+<!-- Panel de elección de menús y bebidas -->
+<div id="menuPanel" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-xl">
+    <div id="mpBody"></div>
+    <div class="flex gap-2 mt-5">
+      <button data-act="mpCancel" class="btn border border-slate-300 hover:bg-slate-50 flex-1">Cancelar</button>
+      <button data-act="mpOk" class="btn bg-paprika text-white hover:bg-red-800 flex-1">Añadir al pedido</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="hidden fixed top-4 right-4 z-50 bg-saffron text-ink font-semibold rounded-lg px-4 py-3 shadow-lg"></div>
+
+<script>
+/* =====================================================================
+   1. CONFIGURACIÓN (cambia aquí los datos del restaurante)
+   ===================================================================== */
+const CONFIG = {
+  defaultName: 'La Villette',
+  slogan: 'Pizzería italiana y cocina india (Villette Hindú)',
+  hours: 'Lun–Jue 12:00–16:00 y 19:30–23:30 · Vie, Sáb, Dom y festivos 12:00–16:00 y 19:30–00:00 · Martes cerrado',
+  zone: 'Calle Pizarro, 50 · Riba-roja de Túria · Tel. 960 813 560 / 961 317 772',
+  minOrder: 0,         // pedido mínimo a domicilio (€): PENDIENTE DE CONFIRMAR con el local
+  deliveryFee: 1.20,   // coste de envío a domicilio (€)
+  freeFrom: 0,         // envío gratis a partir de (€)
+  adminPassword: '1234'
+};
+/* ---- NUBE (Firebase Firestore) ----
+   Pega aquí la configuración de tu app web de Firebase (Consola → Ajustes del proyecto → Tus apps).
+   Si dejas apiKey vacío, la web funciona en MODO LOCAL (los datos solo se ven en este navegador). */
+const FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyAyi0D2ppPA2OPv-xXvpv25WlLpoIwgI6Y',
+  authDomain: 'la-villete-172eb.firebaseapp.com',
+  projectId: 'la-villete-172eb',
+  appId: '1:626846874377:web:7b4bc1f9c3dd418e7c71d8'
+};
+const CLOUD = !!FIREBASE_CONFIG.apiKey && typeof firebase !== 'undefined';
+let fdb = null, auth = null;
+const withTimeout = pr => Promise.race([pr, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
+const GROUPS = {
+  'Pizzería': ['Menús','Entrantes','Piadinas','Pizzas','Pastas','Pasta al horno','Pasta rellena','Hamburguesas','Bocadillos','Burritos','Plato combinado','Postres','Bebidas'],
+  'Cocina india': ['Entrantes indios','Tandoori','Pollo','Cordero','Langostinos','Chef','Verduras','Arroz','Biryani','Pan hindú','Bebida hindú','Postres hindúes','Bebidas']
+};
+const PREFIX = {Piadinas:'Piadina ',Pizzas:'Pizza ',Pastas:'Pasta ',Hamburguesas:'Hamburguesa ',Bocadillos:'Bocadillo ',Burritos:'Burrito '};
+const CAT_NOTES = {
+  'Menús':'Al pulsar "Elegir y añadir" se abre un panel para escoger tus pizzas, piadina o pasta y la bebida. Para ingredientes extra, usa la nota del pedido.',
+  'Bebidas':'Lata 33 cl 1,60 € · Bebida de 2 L 3 € · Litrona de cerveza 3 €.',
+  'Pizzas':'Precios de pizza mediana. Para grande o familiar, o pizza mitad/mitad, indícalo en la nota. Ingredientes extra: mediana +1 €, grande +1,50 €, familiar +2 €.',
+  'Pastas':'Pasta a elegir: macarrones, spaghetti o tagliatelle. Indica cuál en la nota.',
+  'Hamburguesas':'Pan brioche o pan casero del chef (indícalo en la nota). Todas con patatas crispy con piel.',
+  'Piadinas':'Con pan de pita o pan casero del chef (indícalo en la nota).',
+  'Bocadillos':'Con pan casero del chef.', 'Burritos':'Con pan normal o casero del chef (indícalo en la nota).',
+  'Pollo':'Indica el nivel de picante (suave, medio o fuerte) en la nota.','Cordero':'Indica el nivel de picante en la nota.',
+  'Langostinos':'Indica el nivel de picante en la nota.','Chef':'Indica el nivel de picante en la nota.'
+};
+/* Carta: una línea por plato → Nombre|Precio|Descripción (opcional). Las líneas con # son categorías. */
+const RAW = `
+# Menús
+Menú 1|18.99|1 pizza mediana + piadina
+Menú 2|21.99|2 pizzas grandes + bravas, calamares a la romana o refresco grande
+Menú 3|20.99|2 pizzas medianas + bravas, calamares a la romana o refresco grande
+Menú 4|25.99|3 pizzas medianas + bravas, calamares a la romana o refresco grande
+Menú 5|28.99|3 pizzas grandes + refresco grande
+Menú 6|31.99|4 pizzas medianas + refresco grande
+Menú 7|30.99|2 pizzas familiares + refresco grande
+Menú 8|9.50|Doble clásica + patatas + bebida 33 cl
+Menú 9|19.99|Pizza familiar + refresco grande
+Menú 10|12.00|Pizza mediana + refresco 33 cl
+Oferta 11|11.00|Pasta + refresco 33 cl
+Menú 12|12.00|Patatas Don o patata trufa + bebida 33 cl
+# Entrantes
+Carpaccio de ternera|12.50
+Provolone al horno|11.00
+Patatas tartufo|12.00
+Patatas Don|11.00
+Camembert frito|11.00
+Bartolacci frito con jamón serrano|11.00
+Champiñones rellenos gratinados|11.00
+Combo de croquetas|13.00
+Calamares a la romana|11.00
+Alitas de pollo (8 uds)|11.00
+Pollo frito con salsa de cilantro|11.00
+Patatas bravas|8.50
+Tellinas|13.00
+Huevos rotos con jamón|12.00
+Patatas Villette|10.50|Bravas, bacon y queso al horno con salsa barbacoa, boloñesa o mayonesa
+Arroz de cebolla robozada|9.00
+Jalapeños verdes con queso cheddar|9.00
+Croquetas de verduras y queso de cabra|9.50
+Oreja de cerdo (entera)|10.50
+Morro|9.50
+Patatas crispy con piel|12.50
+Chiprones rebozados|11.50
+Crujientes de langostinas|12.50
+Patatas deluxe del chef|11.50
+Nachos|9.00
+# Piadinas
+Patialvi|9.00
+Lachera|9.00
+Quattro formaggi|9.00
+Buenísima|10.00
+Siana|9.00
+Sabrosa|10.00
+Vegetal|9.00
+Atún, cebolla y rúcula|9.00
+Jiger|10.00
+Especial|11.00
+Cabramelizada y bacon|11.00
+Villette|10.50
+Tartufo y bacon|11.00
+Teriyaki|11.00
+Chef|12.00
+# Pizzas
+Margarita|9.00|Tomate, mozzarella y orégano
+New York|10.50
+Americana|9.50
+Americana Hot|10.50
+Hawaiana|10.50
+Reina|10.50
+Diavolo|10.00
+Pollo|10.00
+Pollo al pesto|11.50
+Chicken Salami|12.00
+4 Estaciones|12.00
+Barbacoa|12.00
+Sloopi|12.50
+Chicago|13.00
+Vegetal|11.00
+Fantástica|12.00
+Salmón|13.00
+4 Quesos|10.50
+Tartufa y bacon|12.50
+Tartufa|11.00
+Norcia|13.00
+Capri|10.50
+Sevilla|10.50
+Completa|12.00
+Carbonara|10.50
+Calzone|11.50
+Parma|11.00
+Al gusto|11.50|Tomate, mozzarella y 3 ingredientes a elegir (indícalos en la nota)
+Sorrento|11.00
+Casa Barbacoa|11.00
+Bacon|10.00
+Cabramelizada|11.50
+Hortelana|11.00
+Miramare|11.00
+Tartufata|13.00
+Villette|13.00|Base de nata, patatas fritas, camembert frito, bacon, queso y orégano
+Philadelphia|14.00
+Boloñesa|11.00
+Naranja y pistacho|13.00
+Hotdog|11.50
+Vainilla Custard|12.50
+Calzone del chef|12.50
+# Pastas
+4 quesos|9.50
+Carbonara|10.00
+Boloñesa|9.50
+Levrieron|10.50
+Salmón|11.00
+Pesto|10.50
+Crema de champiñón y trufa|11.00
+Porcini y tartufo|11.00
+Mixati|11.00
+Di mare|11.00
+Al ajillo|9.00
+# Pasta al horno
+Lasaña boloñesa|10.50
+Penne amatriciana|10.50
+Penne 4 quesos gratinados|10.50
+Canelones|10.50
+# Pasta rellena
+Tortellini Delicius|11.00
+Tortelini Norcchi|11.00
+Raviolo tartufo|11.00
+Fiocchi formaggio e pere|11.00
+Ravioli alla bufala|11.50
+Fiocchi appetito|11.00
+Fiocchi verde|10.50
+Ravioli chef|11.00
+Ravioli con rabo de toro|13.00
+Ravioli gambón y puerro|13.50
+# Hamburguesas
+Completa|11.50
+Angus|10.50
+Especial pollo|10.50
+De pollo completo|11.50
+Vegana|10.50
+Clásica|8.00
+Doble clásica|9.50
+Philadelphia|11.50
+4 quesos|11.00
+Serranita|11.50
+Tartufo di funghi|12.00
+Villette|11.00
+Attack|11.50
+Pollo crispy|12.50
+Son of the beach|12.50
+The Godfather 4 pisos|16.00
+# Bocadillos
+Chivito|9.00
+Romano|9.00
+Villette especial|10.50
+Ternera|11.00
+Salmón|10.50
+Vegetal|10.50
+Brascada|9.50
+# Burritos
+De pollo|9.50
+Vegetal|9.00
+De salmón|10.00
+Del chef|11.50
+# Plato combinado
+Pollo milanesa|14.00
+# Postres
+Tiramisú|7.00
+Tarta de queso|6.50
+Brownie de chocolate|7.50
+Tarta de zanahoria|7.00
+Tarrina Ben & Jerry 100 ml|4.50
+Tarrina Ben & Jerry 500 ml|9.50
+Tarrina Magnum 500 ml|9.50
+# Bebidas
+Lata 33 cl|1.60|Refresco en lata
+Bebida 2 L|3.00|Botella de refresco de 2 litros
+Litrona de cerveza|3.00
+# Entrantes indios
+Papadam (2 uds)|2.00|Tarta de lentejas al horno
+Veg Samosa (2 uds)|5.00
+Chicken Samosa (2 uds)|6.50
+Onion Bhaji|5.50
+Berenjena Pakora (4 uds)|4.50
+Aloo Tikki (2 uds)|5.50
+King Prawn Puri|6.80
+Chicken Pakora (4 uds)|5.90
+Paneer Pakora (3 uds)|5.90
+Mix Pakora|8.50
+Veg Mix Plato|8.50
+# Tandoori
+Chicken Tandoori|10.50
+Chicken Tikka|10.50
+Lamb Tikka|12.50
+Chicken Malai Tikka|11.50
+Seekh Kebab|11.50
+Paneer Sashlik|12.95
+Fish Tikka|12.50
+King Prawn Tandoori|13.90
+Mix Grill|15.50
+# Pollo
+Chicken Curry|10.95
+Chicken Karahi|11.95
+Chicken Tikka Masala|11.95
+Chicken Korma|11.95
+Chicken Jalfrezi|11.95
+Chicken Bhuna|11.95
+Chicken Saag|11.95
+Chicken Balti|12.95
+Chicken Roganjosh|12.95
+Chicken Madras|12.95
+Chicken Vindaloo|12.95
+# Cordero
+Lamb Curry|13.95
+Lamb Karahi|13.95
+Lamb Tikka Masala|13.95
+Lamb Korma|13.95
+Lamb Jalfrezi|13.95
+Lamb Bhuna|13.95
+Lamb Saag|14.50
+Lamb Balti|14.50
+Lamb Roganjosh|14.50
+Lamb Madras|14.50
+Lamb Vindaloo|14.50
+# Langostinos
+King Prawn Curry|12.95
+King Prawn Karahi|12.95
+King Prawn Tikka Masala|12.95
+King Prawn Korma|12.95
+King Prawn Bhuna|12.95
+King Prawn Balti|13.95
+King Prawn Madras|13.95
+King Prawn Vindaloo|13.95
+# Chef
+Chicken Makhni|12.95
+Mango Chicken|11.95
+Mutten Chutniwala|13.95
+Mutton Mushroom|13.95
+Chili Jhinga|12.95
+Pollo Bharta|12.95
+Fish Curry|13.95
+# Verduras
+Dal Tarka|8.95
+Dal Makhni|10.99
+Chana Masala|10.99
+Palak Paneer|12.95
+Paneer Tikka Masala|10.95
+Shahi Paneer|10.99
+Mattar Paneer|10.99
+Began Bharta|10.99
+Shahi Kofta|12.00
+Vegetable Korma|9.90
+Mixed Vegetable|9.90
+Jerry Aloo|9.90
+# Arroz
+Arroz Basmati|5.00
+Pilau Rice|5.05
+Kashmiri Pilau|5.90
+Coconut Rice|5.90
+Mushroom Rice|5.50
+Vegetable Rice|5.90
+Egg Fried Rice|6.00
+# Biryani
+Veg Biryani|11.50
+Pollo Tikka Biryani|12.50
+Cordero Biryani|14.50
+Indian Flavor Especial|15.50|Pollo tikka, cordero y langostino
+# Pan hindú
+Roti|2.50
+Veg Paratha|3.50
+Plain Naan|3.00
+Butter Naan|4.50
+Cheese Naan|4.90
+Garlic Naan|4.50
+Onion Naan|4.50
+Peshawri Naan|5.50|Con frutos secos
+# Bebida hindú
+Lassi Salt / Sweet|2.95
+Lassi Mango|4.95
+Lassi Fresa|4.95
+Raita Hindú|2.95
+# Postres hindúes
+Gulab Jamun (2 uds)|3.50
+Pistacho Kulfi|4.95
+Mango Kulfi|4.95
+`;
+const MENU = []; let _c = '';
+RAW.trim().split('\n').forEach(l => {
+  l = l.trim(); if (!l) return;
+  if (l[0]==='#') { _c = l.slice(1).trim(); return; }
+  const [n,p,d] = l.split('|');
+  MENU.push({id:MENU.length+1, cat:_c, name:(PREFIX[_c]||'')+n, desc:d||'', price:parseFloat(p)});
+});
+/* Menús con panel de elección: qué debe elegir el cliente en cada uno */
+const MENU_SPECS = {
+  'Menú 1':{pizzas:1,size:'mediana',piadina:true},
+  'Menú 2':{pizzas:2,size:'grande',side:true},
+  'Menú 3':{pizzas:2,size:'mediana',side:true},
+  'Menú 4':{pizzas:3,size:'mediana',side:true},
+  'Menú 5':{pizzas:3,size:'grande',drink:'refresco grande'},
+  'Menú 6':{pizzas:4,size:'mediana',drink:'refresco grande'},
+  'Menú 7':{pizzas:2,size:'familiar',drink:'refresco grande'},
+  'Menú 8':{fixed:'Hamburguesa doble clásica + patatas',drink:'bebida 33 cl'},
+  'Menú 9':{pizzas:1,size:'familiar',drink:'refresco grande'},
+  'Menú 10':{pizzas:1,size:'mediana',drink:'bebida 33 cl'},
+  'Oferta 11':{pasta:true,drink:'bebida 33 cl'},
+  'Menú 12':{potato:true,drink:'bebida 33 cl'},
+  'Lata 33 cl':{drinkOnly:true},
+  'Bebida 2 L':{drinkOnly:true}
+};
+const DRINKS = ['Cola','Naranja','Limón','Té frío','Agua'];   // ← adapta aquí las bebidas disponibles
+const namesOf = c => MENU.filter(d=>d.cat===c).map(d=>d.name);
+const ORDER_FLOW = ['Nuevo / Pendiente','En preparación','En reparto / Listo','Completado'];
+
+/* =====================================================================
+   2. CAPA DE DATOS (localStorage)
+   ---------------------------------------------------------------------
+   NUBE: con FIREBASE_CONFIG relleno, cada escritura se guarda también en Firestore y
+   los cambios llegan en tiempo real (ver startCloud). Toda la persistencia pasa por el objeto DB.
+   Para conectar una base de datos real solo hay que reescribir estos
+   métodos (y hacerlos async). Ideas:
+   - Firestore: addDoc(collection(db,'orders'),o) en addOrder(),
+     onSnapshot(collection(db,'orders'),snap=>{...; refresh()}) en lugar
+     del setInterval de más abajo, updateDoc(...) en updateOrder().
+   - Supabase: supabase.from('orders').insert(o), .update(patch).eq('id',id)
+     y supabase.channel('orders').on('postgres_changes',...,refresh).
+   Así los pedidos llegarán del móvil del cliente a la tablet del local.
+   ===================================================================== */
+const DB = {
+  read(k, d){ try { const v = localStorage.getItem('tasca_'+k); return v===null ? d : JSON.parse(v); } catch(e){ return d; } },
+  write(k, v){ localStorage.setItem('tasca_'+k, JSON.stringify(v)); },
+
+  settings(){ return Object.assign({name:CONFIG.defaultName,kitchenOpen:true,bookingOpen:true}, this.read('settings',{})); },
+  saveSettings(patch){ this.write('settings', Object.assign(this.settings(), patch)); if (CLOUD) fdb.doc('meta/settings').set(patch,{merge:true}).catch(e=>toast('Error al guardar en la nube')); },
+
+  nextNumber(prefix){
+    if (CLOUD) return prefix+'-'+Math.random().toString(36).slice(2,6).toUpperCase();   // en la nube: código aleatorio, sin contador compartido                       // P-0001, R-0001...
+    const seq = this.read('seq',{P:0,R:0});
+    seq[prefix] = (seq[prefix]||0)+1; this.write('seq',seq);
+    return prefix+'-'+String(seq[prefix]).padStart(4,'0');
+  },
+
+  getOrders(){ return this.read('orders',[]); },                    // LEER pedidos
+  addOrder(o){ const l=this.getOrders(); l.unshift(o); this.write('orders',l); return CLOUD ? withTimeout(fdb.collection('orders').doc(o.id).set(o)) : Promise.resolve(); },   // GUARDAR pedido nuevo
+  updateOrder(id,patch){ this.write('orders', this.getOrders().map(o=>o.id===id?{...o,...patch}:o)); if (CLOUD) fdb.collection('orders').doc(id).update(patch).catch(e=>toast('Error al guardar en la nube')); }, // CAMBIAR estado
+
+  getReservations(){ return this.read('reservations',[]); },        // LEER reservas
+  addReservation(r){ const l=this.getReservations(); l.push(r); this.write('reservations',l); return CLOUD ? withTimeout(fdb.collection('reservations').doc(r.id).set(r)) : Promise.resolve(); }, // GUARDAR reserva
+  updateReservation(id,patch){ this.write('reservations', this.getReservations().map(r=>r.id===id?{...r,...patch}:r)); if (CLOUD) fdb.collection('reservations').doc(id).update(patch).catch(e=>toast('Error al guardar en la nube')); },
+  clearAll(){
+    if (CLOUD) { this.getOrders().forEach(o=>fdb.collection('orders').doc(o.id).delete()); this.getReservations().forEach(r=>fdb.collection('reservations').doc(r.id).delete()); }
+    this.write('orders',[]); this.write('reservations',[]); this.write('seq',{P:0,R:0});
+  }
+};
+
+function seedData(){
+  const now = Date.now(), d0 = new Date(), d1 = new Date(now+864e5), iso = d => d.toISOString().slice(0,10);
+  const mk = (id,min,type,status,name,phone,address,payment,note,lines) => {
+    const items = lines.map(([n,q])=>{const d=MENU.find(m=>m.name===n);return {id:d.id,name:d.name,price:d.price,qty:q}});
+    const sub = items.reduce((t,i)=>t+i.price*i.qty,0);
+    return {id,createdAt:now-6e4*min,type,status,name,phone,address,payment,note,items,subtotal:sub,fee:0,total:sub};
+  };
+  DB.write('orders',[
+    mk('P-0003',4,'delivery','Nuevo / Pendiente','Marta López','600 111 222','C/ Colón 15, Riba-roja de Túria','Efectivo','Llamar al llegar',[['Pizza Margarita',2],['Chicken Tikka Masala',1],['Garlic Naan',2]]),
+    mk('P-0002',18,'pickup','En preparación','Jorge Ruiz','655 333 444','','Datáfono / Tarjeta en entrega','Sin cebolla',[['Hamburguesa Doble clásica',2],['Patatas Don',1]]),
+    mk('P-0001',50,'delivery','Completado','Ana Pérez','622 555 666','Av. del Turia 80, Riba-roja de Túria','Efectivo','',[['Pizza Carbonara',1],['Lasaña boloñesa',1],['Lassi Mango',1]])
+  ]);
+  DB.write('reservations',[
+    {id:'R-0003',createdAt:now-6e4*3,name:'Familia García',phone:'611 222 333',people:6,date:iso(d1),time:'21:00',note:'Trona y terraza',status:'Pendiente de confirmar'},
+    {id:'R-0002',createdAt:now-6e4*60,name:'Luis Martín',phone:'644 777 888',people:2,date:iso(d0),time:'14:00',note:'',status:'Confirmada'},
+    {id:'R-0001',createdAt:now-6e4*120,name:'Carmen Soler',phone:'633 999 000',people:4,date:iso(d0),time:'21:30',note:'Cumpleaños',status:'Pendiente de confirmar'}
+  ]);
+  DB.write('seq',{P:3,R:3});
+}
+if (!CLOUD && localStorage.getItem('tasca_orders')===null && localStorage.getItem('tasca_reservations')===null) seedData();
+
+/* =====================================================================
+   3. UTILIDADES
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const eur = n => Number(n).toLocaleString('es-ES',{style:'currency',currency:'EUR'});
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDT = t => new Date(t).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'});
+const fmtDate = s => new Date(s+'T12:00:00').toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'short'});
+
+/* Sonido de aviso con Web Audio API (sin archivos externos) */
+let audioCtx = null, soundOn = false;
+function beep(){
+  const c = audioCtx || (audioCtx = new (window.AudioContext||window.webkitAudioContext)());
+  if (c.state==='suspended') c.resume();
+  [880,1175,880].forEach((f,i)=>{
+    const o=c.createOscillator(), g=c.createGain(), t=c.currentTime+i*0.2;
+    o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0.3,t); g.gain.exponentialRampToValueAtTime(0.001,t+0.18);
+    o.start(t); o.stop(t+0.2);
+  });
+}
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.remove('hidden'); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.add('hidden'),4000); }
+
+/* =====================================================================
+   4. ESTADO Y VISTAS
+   ===================================================================== */
+let view = 'menu', grp = 'Pizzería', cat = 'Menús', q = '', type = 'delivery', cart = {};
+const isAuth = () => CLOUD ? !!(auth && auth.currentUser) : sessionStorage.getItem('tasca_auth')==='1';
+
+function renderTabs(){
+  const pend = DB.getOrders().filter(o=>o.status===ORDER_FLOW[0]).length + DB.getReservations().filter(r=>r.status==='Pendiente de confirmar').length;
+  const tabs = [['menu','Carta y Pedidos'],['book','Reservar Mesa'],['admin','Panel Restaurante'+(isAuth()&&pend?' ('+pend+')':'')]];
+  $('tabs').innerHTML = tabs.map(([v,l])=>`<button data-act="tab" data-v="${v}" class="tab ${view===v?'on':''}">${l}</button>`).join('');
+}
+function show(v){
+  view = v;
+  ['menu','book','admin'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+  $('fab').classList.toggle('hidden', v!=='menu');
+  if (v==='admin') renderAdmin();
+  renderTabs();
+}
+
+function applySettings(){
+  const s = DB.settings();
+  $('hName').textContent = s.name; document.title = s.name;
+  $('hSlogan').textContent = CONFIG.slogan; $('hHours').textContent = CONFIG.hours; $('hZone').textContent = CONFIG.zone;
+  $('closedOrders').classList.toggle('hidden', s.kitchenOpen);
+  $('closedBook').classList.toggle('hidden', s.bookingOpen);
+  $('orderBtn').disabled = !s.kitchenOpen;
+  $('bookBtn').disabled = !s.bookingOpen;
+}
+
+/* ---------- Carta ---------- */
+function renderMenu(){
+  const chip = (a,l,on) => `<button ${a} class="px-3 py-1.5 rounded-full text-sm font-medium border ${on?'bg-ink text-white border-ink':'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${l}</button>`;
+  $('groups').innerHTML = ['Todo',...Object.keys(GROUPS)].map(g=>chip(`data-act="grp" data-g="${g}"`,g,g===grp)).join('');
+  $('filters').innerHTML = grp==='Todo' ? '' : GROUPS[grp].map(c=>chip(`data-act="cat" data-c="${c}"`,c,c===cat)).join('');
+  $('catNote').textContent = (grp!=='Todo' && CAT_NOTES[cat]) || '';
+  const s = q.trim().toLowerCase();
+  const list = MENU.filter(d => s ? (d.name+' '+d.desc).toLowerCase().includes(s) : (grp==='Todo' || d.cat===cat));
+  $('menuGrid').innerHTML = list.length ? list.map(d=>`
+    <article class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3">
+      <div><div class="flex justify-between gap-3"><h3 class="font-bold text-ink">${esc(d.name)}</h3><span class="font-semibold text-paprika whitespace-nowrap">${eur(d.price)}</span></div>
+      ${d.desc?`<p class="text-sm text-slate-600 mt-1">${esc(d.desc)}</p>`:''}</div>
+      <button data-act="add" data-id="${d.id}" class="btn border border-ink text-ink hover:bg-ink hover:text-white self-start">${MENU_SPECS[d.name]?'Elegir y añadir':'+ Añadir'}</button>
+    </article>`).join('') : '<p class="text-sm text-slate-500">No hay platos con ese nombre.</p>';
+}
+
+/* ---------- Carrito ---------- */
+function totals(){
+  const sub = Object.values(cart).reduce((s,l)=>s+l.price*l.qty,0);
+  const fee = type==='delivery' && sub>0 && (!CONFIG.freeFrom || sub<CONFIG.freeFrom) ? CONFIG.deliveryFee : 0;
+  return {sub, fee, total: sub+fee};
+}
+function renderCart(){
+  const ids = Object.keys(cart), t = totals();
+  $('cartItems').innerHTML = ids.length ? ids.map(id=>{const l=cart[id];return `
+    <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-100">
+      <div class="text-sm min-w-0"><b>${esc(l.name)}</b>${l.detail?`<div class="text-xs text-slate-600">${esc(l.detail)}</div>`:''}<div class="text-slate-500">${eur(l.price)}</div></div>
+      <div class="flex items-center gap-2 shrink-0"><button data-act="dec" data-id="${esc(id)}" class="qb" aria-label="Quitar uno">−</button><span class="w-5 text-center text-sm">${l.qty}</span><button data-act="inc" data-id="${esc(id)}" class="qb" aria-label="Añadir uno">+</button></div>
+    </div>`}).join('') : '<p class="text-sm text-slate-500 py-3">Aún no has añadido platos. Elige de la carta.</p>';
+  let h = `<div class="flex justify-between"><span>Subtotal</span><span>${eur(t.sub)}</span></div>`;
+  if (type==='delivery') {
+    h += `<div class="flex justify-between"><span>Envío</span><span>${t.sub>0?(t.fee?eur(t.fee):'Gratis'):'—'}</span></div>`;
+    if (t.sub>0 && t.sub<CONFIG.minOrder) h += `<p class="text-amber-700">Pedido mínimo a domicilio: ${eur(CONFIG.minOrder)} (te faltan ${eur(CONFIG.minOrder-t.sub)}).</p>`;
+    else if (t.sub>0 && t.sub<CONFIG.freeFrom) h += `<p class="text-slate-500">Envío gratis a partir de ${eur(CONFIG.freeFrom)}.</p>`;
+  }
+  h += `<div class="flex justify-between text-lg font-bold text-ink pt-1"><span>Total</span><span>${eur(t.total)}</span></div>`;
+  $('cartTotals').innerHTML = h;
+  $('typeBtns').querySelectorAll('button').forEach(b=>{
+    const on = b.dataset.t===type;
+    b.textContent = b.dataset.t==='delivery' ? 'A domicilio' : 'Recoger en local';
+    b.className = 'btn border '+(on?'bg-ink text-white border-ink':'bg-white text-slate-700 border-slate-300 hover:bg-slate-100');
+  });
+  $('addrWrap').classList.toggle('hidden', type!=='delivery');
+  const n = ids.reduce((s,id)=>s+cart[id].qty,0);
+  $('fab').textContent = n ? `Ver pedido · ${n} · ${eur(t.total)}` : 'Ver pedido';
+}
+
+async function placeOrder(){
+  const s = DB.settings(), err = m => { $('orderErr').textContent = m; };
+  if (!s.kitchenOpen) return err('La cocina está cerrada ahora mismo.');
+  const ids = Object.keys(cart);
+  if (!ids.length) return err('Añade al menos un plato a tu pedido.');
+  const name = $('oName').value.trim(), phone = $('oPhone').value.trim(), addr = $('oAddr').value.trim(), t = totals();
+  if (!name) return err('Escribe tu nombre.');
+  if (phone.replace(/\D/g,'').length < 9) return err('Escribe un teléfono válido de al menos 9 cifras.');
+  if (type==='delivery') {
+    if (!addr) return err('Escribe la dirección completa de entrega.');
+    if (t.sub < CONFIG.minOrder) return err(`El pedido mínimo a domicilio es de ${eur(CONFIG.minOrder)}.`);
+  }
+  const order = {
+    id: DB.nextNumber('P'), createdAt: Date.now(), type, status: ORDER_FLOW[0],
+    name, phone, address: type==='delivery' ? addr : '', payment: $('oPay').value, note: $('oNote').value.trim(),
+    items: ids.map(k=>{const l=cart[k];return {id:k,name:l.name+(l.detail?' ('+l.detail+')':''),price:l.price,qty:l.qty}}),
+    subtotal: t.sub, fee: t.fee, total: t.total
+  };
+  $('orderBtn').disabled = true;
+  try { await DB.addOrder(order); }   // <-- aquí se guarda el pedido (local + nube)
+  catch(e) { applySettings(); return err('No se pudo enviar el pedido. Comprueba tu conexión o llámanos por teléfono.'); }
+  applySettings();
+  err('');
+  $('modalBody').innerHTML = `
+    <h2 class="text-2xl font-extrabold text-ink">¡Pedido recibido!</h2>
+    <p class="mt-2">Tu número de pedido es <b class="text-paprika">${order.id}</b>.</p>
+    <p class="text-sm text-slate-600 mt-2">${type==='delivery'?'Lo llevaremos a: '+esc(addr):'Puedes recogerlo en el local.'}</p>
+    <p class="text-sm text-slate-600">Total a pagar: <b>${eur(order.total)}</b> · ${esc(order.payment)}.</p>
+    <p class="text-sm text-slate-600 mt-2">Te avisaremos si necesitamos confirmar algo por teléfono.</p>`;
+  $('modal').classList.remove('hidden');
+  cart = {}; ['oNote','oName','oPhone','oAddr'].forEach(i=>$(i).value='');
+  renderCart(); refresh();
+}
+
+/* ---------- Panel de elección (menús y bebidas) ---------- */
+let mpItem = null;
+function addLine(key, name, price, detail){
+  if (cart[key]) cart[key].qty++; else cart[key] = {name, price, detail, qty:1};
+  renderCart();
+}
+const selHtml = (id,label,opts) => `<div><label class="lbl" for="${id}">${label}</label><select id="${id}" class="inp">${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select></div>`;
+function openPanel(m){
+  mpItem = m; const sp = MENU_SPECS[m.name];
+  let h = `<h2 class="text-xl font-extrabold text-ink">${esc(m.name)} · ${eur(m.price)}</h2>`;
+  if (m.desc) h += `<p class="text-sm text-slate-600 mt-1">${esc(m.desc)}</p>`;
+  h += '<div class="space-y-3 mt-4">';
+  for (let i=1; i<=(sp.pizzas||0); i++) h += selHtml('mp_pz'+i, `Pizza ${i} (${sp.size})`, namesOf('Pizzas'));
+  if (sp.piadina) h += selHtml('mp_pi','Piadina',namesOf('Piadinas'));
+  if (sp.pasta) h += selHtml('mp_pa','Pasta',namesOf('Pastas')) + selHtml('mp_pt','Tipo de pasta',['Macarrones','Spaghetti','Tagliatelle']);
+  if (sp.potato) h += selHtml('mp_po','Patatas',['Patatas Don','Patata trufa']);
+  if (sp.fixed) h += `<p class="text-sm bg-slate-50 rounded-lg p-3">Incluye: ${esc(sp.fixed)}</p>`;
+  if (sp.side) h += selHtml('mp_sd','Elige una opción',['Patatas bravas','Calamares a la romana','Refresco grande']);
+  if (sp.drink || sp.side || sp.drinkOnly) h += `<div id="mp_dw" class="${sp.side?'hidden':''}">${selHtml('mp_dr', sp.drinkOnly?'¿Qué bebida?':'Bebida ('+(sp.drink||'refresco grande')+')', DRINKS)}</div>`;
+  h += '</div><p class="text-xs text-slate-500 mt-3">Si quieres ingredientes extra o cambios, escríbelos en la nota del pedido.</p>';
+  $('mpBody').innerHTML = h; $('menuPanel').classList.remove('hidden');
+}
+function confirmPanel(){
+  const sp = MENU_SPECS[mpItem.name], v = id => $(id) ? $(id).value : '', parts = [];
+  for (let i=1; i<=(sp.pizzas||0); i++) parts.push(v('mp_pz'+i));
+  if (sp.piadina) parts.push(v('mp_pi'));
+  if (sp.pasta) parts.push(v('mp_pa')+' ('+v('mp_pt').toLowerCase()+')');
+  if (sp.potato) parts.push(v('mp_po'));
+  if (sp.fixed) parts.push(sp.fixed);
+  if (sp.side) parts.push(v('mp_sd'));
+  if (sp.drinkOnly) parts.push(v('mp_dr'));
+  else if (sp.drink || (sp.side && v('mp_sd')==='Refresco grande')) parts.push('bebida: '+v('mp_dr'));
+  const detail = parts.join(' + ');
+  addLine('m'+mpItem.id+'|'+detail, mpItem.name, mpItem.price, detail);
+  $('menuPanel').classList.add('hidden');
+  toast(mpItem.name+' añadido al pedido');
+}
+
+/* ---------- Reservas ---------- */
+function initBooking(){
+  const slots = []; for (let m=720; m<=930; m+=30) slots.push(m); for (let m=1170; m<=1410; m+=30) slots.push(m);
+  $('rTime').innerHTML = slots.map(m=>`<option>${String(Math.floor(m/60)).padStart(2,'0')}:${m%60?'30':'00'}</option>`).join('');
+  const today = new Date().toISOString().slice(0,10); $('rDate').min = today; $('rDate').value = today;
+}
+async function placeBooking(){
+  const s = DB.settings(), err = m => { $('bookErr').textContent = m; };
+  if (!s.bookingOpen) return err('Las reservas están cerradas temporalmente.');
+  const name=$('rName').value.trim(), phone=$('rPhone').value.trim(), people=parseInt($('rPeople').value,10), date=$('rDate').value;
+  if (!name) return err('Escribe tu nombre.');
+  if (phone.replace(/\D/g,'').length < 9) return err('Escribe un teléfono válido de al menos 9 cifras.');
+  if (!people || people<1 || people>20) return err('Indica entre 1 y 20 personas. Para grupos mayores, llámanos.');
+  if (!date || date < new Date().toISOString().slice(0,10)) return err('Elige una fecha de hoy o posterior.');
+  if (new Date(date+'T12:00:00').getDay()===2) return err('Los martes estamos cerrados. Elige otro día.');
+  const r = {id:DB.nextNumber('R'), createdAt:Date.now(), name, phone, people, date, time:$('rTime').value, note:$('rNote').value.trim(), status:'Pendiente de confirmar'};
+  $('bookBtn').disabled = true;
+  try { await DB.addReservation(r); }   // <-- aquí se guarda la reserva (local + nube)
+  catch(e) { applySettings(); return err('No se pudo enviar la reserva. Comprueba tu conexión o llámanos por teléfono.'); }
+  applySettings();
+  err('');
+  $('modalBody').innerHTML = `
+    <h2 class="text-2xl font-extrabold text-ink">Reserva solicitada</h2>
+    <p class="mt-2">Código <b class="text-paprika">${r.id}</b>: ${r.people} personas, ${fmtDate(r.date)} a las ${r.time}.</p>
+    <p class="text-sm text-slate-600 mt-2">Estado: <b>Pendiente de confirmar</b>. Te llamaremos al ${esc(phone)} para confirmarla.</p>`;
+  $('modal').classList.remove('hidden');
+  ['rName','rPhone','rNote'].forEach(i=>$(i).value=''); refresh();
+}
+
+/* =====================================================================
+   5. PANEL DEL RESTAURANTE
+   ===================================================================== */
+const BADGE = {'Nuevo / Pendiente':'bg-red-100 text-red-800','En preparación':'bg-amber-100 text-amber-800','En reparto / Listo':'bg-blue-100 text-blue-800','Completado':'bg-green-100 text-green-800','Cancelado':'bg-slate-200 text-slate-600',
+  'Pendiente de confirmar':'bg-red-100 text-red-800','Confirmada':'bg-green-100 text-green-800','Cancelada':'bg-slate-200 text-slate-600'};
+
+function renderAdmin(){
+  $('emailWrap').classList.toggle('hidden', !CLOUD);
+  $('seedBtn').classList.toggle('hidden', CLOUD);
+  $('modeInfo').innerHTML = CLOUD ? '<span class="text-green-700 font-semibold">Conectado a la nube: los pedidos llegan en tiempo real desde cualquier móvil.</span>' : '<span class="text-amber-700 font-semibold">Modo local: los pedidos solo se ven en este navegador. Configura FIREBASE_CONFIG para recibirlos desde los móviles de los clientes.</span>';
+  $('adminLogin').classList.toggle('hidden', isAuth());
+  $('adminPanel').classList.toggle('hidden', !isAuth());
+  if (!isAuth()) return;
+  $('nameInput').value = DB.settings().name;
+  renderControls(); renderLists();
+}
+function renderControls(){
+  const s = DB.settings();
+  const set = (id,label,on) => { const b=$(id); b.textContent = label+': '+(on?'ABIERTA':'CERRADA'); b.className = 'btn text-white '+(on?'bg-green-700 hover:bg-green-800':'bg-red-700 hover:bg-red-800'); };
+  set('tgKitchen','Cocina / Pedidos',s.kitchenOpen); set('tgBook','Reservas',s.bookingOpen);
+  $('soundBtn').textContent = soundOn ? 'Aviso sonoro: ACTIVADO (probar)' : 'Activar aviso sonoro';
+}
+function nextLabel(o){
+  const n = ORDER_FLOW[ORDER_FLOW.indexOf(o.status)+1];
+  if (n==='En reparto / Listo') return o.type==='delivery' ? 'Marcar en reparto' : 'Marcar listo para recoger';
+  return n==='Completado' ? 'Marcar completado' : 'Pasar a preparación';
+}
+function renderLists(){
+  const orders = DB.getOrders(), res = DB.getReservations().slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  $('ordCount').textContent = `(${orders.filter(o=>!['Completado','Cancelado'].includes(o.status)).length} activos)`;
+  $('resCount').textContent = `(${res.filter(r=>r.status==='Pendiente de confirmar').length} por confirmar)`;
+  $('ordersList').innerHTML = orders.length ? orders.map(o=>{
+    const open = !['Completado','Cancelado'].includes(o.status);
+    return `<article class="bg-white rounded-xl border ${o.status===ORDER_FLOW[0]?'border-paprika':'border-slate-200'} p-4">
+      <div class="flex flex-wrap justify-between items-start gap-2">
+        <div><b class="text-ink">${o.id}</b> <span class="text-sm text-slate-500">${fmtDT(o.createdAt)}</span>
+        <div class="text-sm font-semibold">${o.type==='delivery'?'A domicilio':'Recoger en local'}</div></div>
+        <span class="text-xs font-semibold rounded-full px-3 py-1 ${BADGE[o.status]}">${o.status}</span>
+      </div>
+      <div class="text-sm mt-2"><b>${esc(o.name)}</b> · <a class="underline" href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.address?`<br>${esc(o.address)}`:''}</div>
+      <ul class="text-sm mt-2 divide-y divide-slate-100">${o.items.map(i=>`<li class="flex justify-between py-1"><span>${i.qty} × ${esc(i.name)}</span><span>${eur(i.qty*i.price)}</span></li>`).join('')}</ul>
+      ${o.note?`<p class="text-sm mt-2 bg-amber-50 border border-amber-200 rounded px-2 py-1">Nota: ${esc(o.note)}</p>`:''}
+      <div class="flex justify-between items-center mt-2 text-sm"><span>Cobrar: <b>${esc(o.payment)}</b>${o.fee?` · envío ${eur(o.fee)}`:''}</span><b class="text-lg text-ink">${eur(o.total)}</b></div>
+      ${open?`<div class="flex flex-wrap gap-2 mt-3"><button data-act="ostatus" data-id="${o.id}" data-s="${ORDER_FLOW[ORDER_FLOW.indexOf(o.status)+1]}" class="btn bg-ink text-white hover:bg-slate-900">${nextLabel(o)}</button><button data-act="ostatus" data-id="${o.id}" data-s="Cancelado" class="btn border border-red-300 text-red-700 hover:bg-red-50">Cancelar</button></div>`:''}
+    </article>`}).join('') : '<p class="text-sm text-slate-500">No hay pedidos todavía.</p>';
+  $('resList').innerHTML = res.length ? res.map(r=>{
+    const open = r.status==='Pendiente de confirmar';
+    return `<article class="bg-white rounded-xl border ${open?'border-paprika':'border-slate-200'} p-4">
+      <div class="flex flex-wrap justify-between items-start gap-2">
+        <div><b class="text-ink">${r.id}</b> <span class="text-sm text-slate-500">${fmtDT(r.createdAt)}</span>
+        <div class="font-semibold">${fmtDate(r.date)} · ${r.time} · ${r.people} pers.</div></div>
+        <span class="text-xs font-semibold rounded-full px-3 py-1 ${BADGE[r.status]}">${r.status}</span>
+      </div>
+      <div class="text-sm mt-2"><b>${esc(r.name)}</b> · <a class="underline" href="tel:${esc(r.phone)}">${esc(r.phone)}</a></div>
+      ${r.note?`<p class="text-sm mt-2 bg-amber-50 border border-amber-200 rounded px-2 py-1">Notas: ${esc(r.note)}</p>`:''}
+      ${r.status!=='Cancelada'?`<div class="flex flex-wrap gap-2 mt-3">${open?`<button data-act="rstatus" data-id="${r.id}" data-s="Confirmada" class="btn bg-green-700 text-white hover:bg-green-800">Confirmar</button>`:''}<button data-act="rstatus" data-id="${r.id}" data-s="Cancelada" class="btn border border-red-300 text-red-700 hover:bg-red-50">Cancelar</button></div>`:''}
+    </article>`}).join('') : '<p class="text-sm text-slate-500">No hay reservas todavía.</p>';
+}
+
+/* Detección de pedidos/reservas nuevos → aviso sonoro */
+let known = new Set([...DB.getOrders(), ...DB.getReservations()].map(x=>x.id));
+function checkNew(){
+  const fresh = [...DB.getOrders(), ...DB.getReservations()].filter(x=>!known.has(x.id));
+  if (!fresh.length) return;
+  fresh.forEach(x=>known.add(x.id));
+  if (isAuth()) { toast('Nuevo: '+fresh.map(x=>x.id).join(', ')); if (soundOn) beep(); }
+}
+
+/* Refresco general. Con Firebase/Supabase se llamaría desde onSnapshot / canal realtime */
+function refresh(){
+  applySettings(); checkNew(); renderTabs();
+  if (view==='admin' && isAuth()) { renderControls(); renderLists(); }
+}
+window.addEventListener('storage', refresh);   // otras pestañas del mismo navegador
+setInterval(refresh, 3000);                     // sondeo de seguridad
+
+/* ---------- Conexión en tiempo real con Firestore ---------- */
+let unsubs = [];
+function startCloud(){
+  firebase.initializeApp(FIREBASE_CONFIG); fdb = firebase.firestore(); auth = firebase.auth();
+  // Estado del local (cocina/reservas abiertas): lectura pública, así los clientes lo ven al momento
+  fdb.doc('meta/settings').onSnapshot(d => { if (d.exists) { DB.write('settings', d.data()); refresh(); } }, console.error);
+  // Pedidos y reservas: solo se escuchan con la sesión del restaurante iniciada
+  auth.onAuthStateChanged(u => {
+    unsubs.forEach(f=>f()); unsubs = [];
+    if (u) ['orders','reservations'].forEach(c => {
+      let first = true;
+      unsubs.push(fdb.collection(c).onSnapshot(snap => {
+        const list = snap.docs.map(d=>d.data()).sort((a,b)=>b.createdAt-a.createdAt);
+        if (first) { first = false; list.forEach(x=>known.add(x.id)); }   // al abrir no suena por lo antiguo
+        DB.write(c, list); refresh();
+      }, console.error));
+    });
+    else { DB.write('orders',[]); DB.write('reservations',[]); }
+    if (view==='admin') renderAdmin(); renderTabs();
+  });
+}
+
+/* =====================================================================
+   6. EVENTOS (delegación)
+   ===================================================================== */
+const ACTIONS = {
+  tab: d => show(d.v),
+  grp: d => { grp = d.g; if (grp!=='Todo') cat = GROUPS[grp][0]; renderMenu(); },
+  cat: d => { cat = d.c; renderMenu(); },
+  type: d => { type = d.t; renderCart(); },
+  add: d => { const m = MENU.find(x=>x.id==d.id); if (MENU_SPECS[m.name]) openPanel(m); else addLine('i'+m.id, m.name, m.price, ''); },
+  inc: d => { cart[d.id].qty++; renderCart(); },
+  dec: d => { if (--cart[d.id].qty <= 0) delete cart[d.id]; renderCart(); },
+  mpCancel: () => $('menuPanel').classList.add('hidden'),
+  mpOk: confirmPanel,
+  placeOrder, placeBooking,
+  closeModal: () => $('modal').classList.add('hidden'),
+  login: () => {
+    if (CLOUD) {
+      auth.signInWithEmailAndPassword($('pwEmail').value.trim(), $('pw').value)
+        .then(()=>{ $('pw').value=''; $('pwErr').textContent=''; })
+        .catch(()=>{ $('pwErr').textContent = 'Email o contraseña incorrectos.'; });
+    } else if ($('pw').value === CONFIG.adminPassword) { sessionStorage.setItem('tasca_auth','1'); $('pw').value=''; $('pwErr').textContent=''; show('admin'); }
+    else $('pwErr').textContent = 'Contraseña incorrecta.';
+  },
+  logout: () => { if (CLOUD) auth.signOut(); sessionStorage.removeItem('tasca_auth'); show('admin'); },
+  toggle: d => { const s=DB.settings(); DB.saveSettings({[d.k]:!s[d.k]}); refresh(); },
+  saveName: () => { const n=$('nameInput').value.trim(); if (n) { DB.saveSettings({name:n}); refresh(); toast('Nombre guardado'); } },
+  sound: () => { soundOn = true; beep(); renderControls(); },
+  ostatus: d => { DB.updateOrder(d.id,{status:d.s}); refresh(); },
+  rstatus: d => { DB.updateReservation(d.id,{status:d.s}); refresh(); },
+  seed: () => { if (confirm('Se sustituirán los pedidos y reservas actuales por los datos de prueba. ¿Continuar?')) { seedData(); known = new Set([...DB.getOrders(),...DB.getReservations()].map(x=>x.id)); refresh(); } },
+  wipe: () => { if (confirm('Se borrarán todos los pedidos y reservas'+(CLOUD?' (también en la nube)':'')+'. ¿Continuar?')) { DB.clearAll(); known = new Set(); refresh(); } }
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b && ACTIONS[b.dataset.act]) ACTIONS[b.dataset.act](b.dataset);
+});
+$('search').addEventListener('input', e => { q = e.target.value; renderMenu(); });
+document.addEventListener('change', e => { if (e.target.id==='mp_sd') $('mp_dw').classList.toggle('hidden', e.target.value!=='Refresco grande'); });
+$('pw').addEventListener('keydown', e => { if (e.key==='Enter') ACTIONS.login(); });
+
+/* =====================================================================
+   7. ARRANQUE
+   ===================================================================== */
+initBooking(); applySettings(); renderMenu(); renderCart(); show('menu');
+if (CLOUD) startCloud();
+</script>
+</body>
+</html>
