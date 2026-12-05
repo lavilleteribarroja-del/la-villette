@@ -10,32 +10,43 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 <script>
-tailwind.config={theme:{extend:{colors:{ink:'#12263f',paprika:'#c8321e',saffron:'#e8a317',mist:'#f3f6f9'},fontFamily:{sans:['"Bricolage Grotesque"','system-ui','sans-serif']}}}}
+tailwind.config={theme:{extend:{colors:{ink:'#2b1d16',paprika:'#d4202c',saffron:'#ffcc00',mist:'#fff8e7'},fontFamily:{sans:['"Bricolage Grotesque"','system-ui','sans-serif']}}}}
 </script>
 <style type="text/tailwindcss">
 .inp{@apply w-full border border-slate-300 bg-white rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ink/40 focus:border-ink}
 .lbl{@apply block text-sm font-medium text-slate-700 mb-1}
 .qb{@apply w-7 h-7 rounded-full border border-slate-300 hover:bg-slate-100 font-bold leading-none}
 .btn{@apply rounded-lg px-4 py-2 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed}
-.tab{@apply px-4 py-2.5 text-sm font-semibold rounded-t-lg whitespace-nowrap text-slate-300 hover:text-white}
+.tab{@apply px-4 py-2.5 text-sm font-semibold rounded-t-lg whitespace-nowrap text-white/85 hover:text-white}
 .tab.on{@apply bg-mist text-ink}
 </style>
 </head>
 <body class="bg-mist text-slate-800 font-sans min-h-screen">
 
 <!-- ============ CABECERA ============ -->
-<header class="bg-ink text-white pt-5">
-  <div class="max-w-6xl mx-auto px-4 pb-4 flex flex-wrap items-end justify-between gap-3">
+<header class="relative text-white">
+  <img id="heroImg" src="" alt="" class="absolute inset-0 w-full h-full object-cover">
+  <div class="absolute inset-0 bg-gradient-to-r from-black/90 via-black/65 to-paprika/40"></div>
+  <div class="relative max-w-6xl mx-auto px-4 pt-7 pb-7 sm:pt-12 sm:pb-10 grid md:grid-cols-[1fr_auto] gap-6 items-end">
     <div>
-      <h1 id="hName" class="text-3xl sm:text-4xl font-extrabold tracking-tight"></h1>
-      <p id="hSlogan" class="text-saffron mt-1"></p>
+      <span class="inline-block bg-paprika text-white text-xs font-bold uppercase tracking-widest px-3 py-1 rounded-full shadow">Restaurante · Pizzería</span>
+      <h1 id="hName" class="text-4xl sm:text-6xl font-extrabold tracking-tight mt-3 drop-shadow"></h1>
+      <p id="hSlogan" class="text-saffron text-lg mt-1 font-semibold"></p>
+      <div class="flex flex-wrap gap-2 mt-5">
+        <button data-act="tab" data-v="menu" class="btn bg-saffron text-ink hover:bg-white shadow">Pedir ahora</button>
+        <button data-act="tab" data-v="book" class="btn bg-white/15 border border-white/40 hover:bg-white/25">Reservar mesa</button>
+        <a id="igBtn" target="_blank" rel="noopener" class="btn bg-white/15 border border-white/40 hover:bg-white/25"></a>
+      </div>
     </div>
-    <div class="text-sm text-slate-300 sm:text-right">
-      <p id="hHours"></p>
+    <div class="text-sm bg-black/45 backdrop-blur rounded-2xl p-4 max-w-sm space-y-2 border border-white/10">
+      <div id="hHours" class="space-y-0.5"></div>
       <p id="hZone"></p>
+      <p id="hPhones" class="font-semibold"></p>
     </div>
   </div>
-  <nav id="tabs" class="max-w-6xl mx-auto px-4 flex gap-1 overflow-x-auto"></nav>
+  <div class="relative bg-paprika">
+    <nav id="tabs" class="max-w-6xl mx-auto px-4 pt-2 flex gap-1 overflow-x-auto"></nav>
+  </div>
 </header>
 
 <main class="max-w-6xl mx-auto px-4 py-6">
@@ -144,6 +155,27 @@ tailwind.config={theme:{extend:{colors:{ink:'#12263f',paprika:'#c8321e',saffron:
 </section>
 </main>
 
+<!-- ============ PIE DE PÁGINA ============ -->
+<footer class="bg-ink text-white mt-10 border-t-8 border-saffron">
+  <div class="max-w-6xl mx-auto px-4 py-8 grid sm:grid-cols-3 gap-6 text-sm">
+    <div>
+      <p id="fName" class="text-2xl font-extrabold"></p>
+      <p id="fSlogan" class="text-saffron mt-1"></p>
+    </div>
+    <div class="space-y-1">
+      <p class="font-bold text-saffron uppercase tracking-wide text-xs mb-1">Dónde estamos</p>
+      <a id="fMap" target="_blank" rel="noopener" class="underline hover:text-saffron"></a>
+      <div id="fPhones" class="space-y-0.5"></div>
+    </div>
+    <div class="space-y-1">
+      <p class="font-bold text-saffron uppercase tracking-wide text-xs mb-1">Síguenos</p>
+      <a id="fIg" target="_blank" rel="noopener" class="inline-block bg-paprika hover:bg-red-700 rounded-lg px-3 py-2 font-semibold"></a>
+      <div id="fHours" class="text-slate-300 pt-2 space-y-0.5"></div>
+    </div>
+  </div>
+  <p class="text-center text-xs text-slate-400 pb-4">Fotos ilustrativas: Unsplash</p>
+</footer>
+
 <!-- Ventana de confirmación -->
 <div id="modal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
   <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl">
@@ -171,7 +203,16 @@ const CONFIG = {
   defaultName: 'La Villette',
   slogan: 'Pizzería italiana y cocina india (Villette Hindú)',
   hours: 'Lun–Jue 12:00–16:00 y 19:30–23:30 · Vie, Sáb, Dom y festivos 12:00–16:00 y 19:30–00:00 · Martes cerrado',
-  zone: 'Calle Pizarro, 50 · Riba-roja de Túria · Tel. 960 813 560 / 961 317 772',
+  zone: 'Calle Pizarro, 50 · Riba-roja de Túria',
+  phones: ['960 813 560', '961 317 772', '632 270 914', '683 392 441'],
+  instagram: 'la_villete_50_bajo',   // usuario de Instagram (sin @)
+  mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Calle+Pizarro+50+Riba-roja+de+Turia',
+  /* Fotos de la cabecera (Unsplash, uso libre). Cámbialas por fotos vuestras cuando las tengáis. */
+  photos: {
+    hero: 'https://images.unsplash.com/photo-1536622308015-0740925b8221?auto=format&fit=crop&w=1600&q=70',
+    pizzeria: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=70',
+    india: 'https://images.unsplash.com/photo-1585937421612-70a008356fbe?auto=format&fit=crop&w=900&q=70'
+  },
   minOrder: 0,         // pedido mínimo a domicilio (€): PENDIENTE DE CONFIRMAR con el local
   deliveryFee: 1.20,   // coste de envío a domicilio (€)
   freeFrom: 0,         // envío gratis a partir de (€)
@@ -190,14 +231,14 @@ const CLOUD = !!FIREBASE_CONFIG.apiKey && typeof firebase !== 'undefined';
 let fdb = null, auth = null;
 const withTimeout = pr => Promise.race([pr, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
 const GROUPS = {
-  'Pizzería': ['Menús','Entrantes','Piadinas','Pizzas','Pastas','Pasta al horno','Pasta rellena','Hamburguesas','Bocadillos','Burritos','Plato combinado','Postres','Bebidas'],
+  'Pizzería': ['Menús','Ensaladas','Entrantes','Piadinas','Pizzas','Pastas','Pasta al horno','Pasta rellena','Hamburguesas','Bocadillos','Burritos','Plato combinado','Postres','Bebidas'],
   'Cocina india': ['Entrantes indios','Tandoori','Pollo','Cordero','Langostinos','Chef','Verduras','Arroz','Biryani','Pan hindú','Bebida hindú','Postres hindúes','Bebidas']
 };
-const PREFIX = {Piadinas:'Piadina ',Pizzas:'Pizza ',Pastas:'Pasta ',Hamburguesas:'Hamburguesa ',Bocadillos:'Bocadillo ',Burritos:'Burrito '};
+const PREFIX = {Ensaladas:'Ensalada ',Piadinas:'Piadina ',Pizzas:'Pizza ',Pastas:'Pasta ',Hamburguesas:'Hamburguesa ',Bocadillos:'Bocadillo ',Burritos:'Burrito '};
 const CAT_NOTES = {
   'Menús':'Al pulsar "Elegir y añadir" se abre un panel para escoger tus pizzas, piadina o pasta y la bebida. Para ingredientes extra, usa la nota del pedido.',
   'Bebidas':'Lata 33 cl 1,60 € · Bebida de 2 L 3 € · Litrona de cerveza 3 €.',
-  'Pizzas':'Precios de pizza mediana. Para grande o familiar, o pizza mitad/mitad, indícalo en la nota. Ingredientes extra: mediana +1 €, grande +1,50 €, familiar +2 €.',
+  'Pizzas':'Elige el tamaño: mediana, grande o familiar. Ingredientes extra (indícalos en la nota): mediana +1 €, grande +1,50 €, familiar +2 €. ¿Mitad y mitad? Pídelo también en la nota.',
   'Pastas':'Pasta a elegir: macarrones, spaghetti o tagliatelle. Indica cuál en la nota.',
   'Hamburguesas':'Pan brioche o pan casero del chef (indícalo en la nota). Todas con patatas crispy con piel.',
   'Piadinas':'Con pan de pita o pan casero del chef (indícalo en la nota).',
@@ -205,7 +246,8 @@ const CAT_NOTES = {
   'Pollo':'Indica el nivel de picante (suave, medio o fuerte) en la nota.','Cordero':'Indica el nivel de picante en la nota.',
   'Langostinos':'Indica el nivel de picante en la nota.','Chef':'Indica el nivel de picante en la nota.'
 };
-/* Carta: una línea por plato → Nombre|Precio|Descripción (opcional). Las líneas con # son categorías. */
+/* Carta: una línea por plato → Nombre|Precio|Descripción (opcional). Las líneas con # son categorías.
+   Platos con tamaños (pizzas): pon los precios separados por "/" → mediana/grande/familiar. */
 const RAW = `
 # Menús
 Menú 1|18.99|1 pizza mediana + piadina
@@ -220,149 +262,156 @@ Menú 9|19.99|Pizza familiar + refresco grande
 Menú 10|12.00|Pizza mediana + refresco 33 cl
 Oferta 11|11.00|Pasta + refresco 33 cl
 Menú 12|12.00|Patatas Don o patata trufa + bebida 33 cl
+# Ensaladas
+Caprese|11.00|Rúcula, mozzarella de búfala, tomate natural, albahaca y aceite de oliva
+César|12.50|Tiras de pollo rebozadas, mezclum, bacón crujiente, tomate cherry, olivas, crutones, salsa césar casera y parmigiano
+Del Rey|13.00|Mezcla de lechugas, pollo frito, tomate a dados, aguacate, parmesano, nueces y pasas, con salsa de miel y mostaza en grano
+Di Mare|13.00|Lechuga, rúcula, queso de cabra, tomate cherry, gambas, manzana, salmón y salsa de mostaza y miel
+La Fantástica|12.50|Mezcla de lechugas, pollo frito, rúcula, maíz, crema de aguacate y parmesano, con crema balsámica
+Queso de cabra y frutos secos|12.00|Lechuga, tomate, queso de cabra, frutos secos, champiñones y reducción de Pedro Ximénez
 # Entrantes
-Carpaccio de ternera|12.50
-Provolone al horno|11.00
-Patatas tartufo|12.00
-Patatas Don|11.00
-Camembert frito|11.00
-Bartolacci frito con jamón serrano|11.00
-Champiñones rellenos gratinados|11.00
-Combo de croquetas|13.00
+Carpaccio de ternera|12.50|Láminas finas de buey con champiñones, rúcula, parmesano y limón, aliñado con aceite de oliva
+Provolone al horno|11.00|Con tomate y especias
+Patatas tartufo|12.00|Patatas gratinadas con salsa de queso, bacon, champiñones y trufa negra
+Patatas Don|11.00|Patatas gratinadas al horno con bacon, cheddar, emmental y mozzarella
+Camembert frito|11.00|Con mermelada de arándanos
+Bartolacci frito con jamón serrano|11.00|Pasta rellena frita con quesos, jamón serrano, salsa de frutas del bosque y parmesano
+Champiñones rellenos gratinados|11.00|Rellenos de pesto de albahaca, gorgonzola y queso
+Combo de croquetas|13.00|De boletus y trufa, de pulpo, de rabo de vacuno, de angus, de cóctel y de foie
 Calamares a la romana|11.00
-Alitas de pollo (8 uds)|11.00
-Pollo frito con salsa de cilantro|11.00
+Alitas de pollo (8 uds)|11.00|Marinadas y fritas, con un toque crujiente
+Pollo frito con salsa de cilantro|11.00|Tiras de pollo rebozadas con salsa de cilantro
 Patatas bravas|8.50
 Tellinas|13.00
 Huevos rotos con jamón|12.00
-Patatas Villette|10.50|Bravas, bacon y queso al horno con salsa barbacoa, boloñesa o mayonesa
-Arroz de cebolla robozada|9.00
+Patatas Villete|10.50|Patatas bravas, bacon y queso al horno con salsa barbacoa, boloñesa o mayonesa (indícala en la nota)
+Aros de cebolla rebozada|9.00
 Jalapeños verdes con queso cheddar|9.00
 Croquetas de verduras y queso de cabra|9.50
 Oreja de cerdo (entera)|10.50
 Morro|9.50
-Patatas crispy con piel|12.50
-Chiprones rebozados|11.50
-Crujientes de langostinas|12.50
-Patatas deluxe del chef|11.50
-Nachos|9.00
+Patatas crispy con piel|12.50|Con pulled pork, salsa barbacoa y queso cheddar gratinado al horno
+Chipirones rebozados|11.50
+Crujientes de langostinos|12.50
+Patatas del chef|11.50|Patatas deluxe con salsa teriyaki, pollo, mozzarella y cheddar gratinado al horno
+Nachos|9.00|Chips crujientes con guacamole, cebolla, tomate y queso cheddar
 # Piadinas
-Patialvi|9.00
-Lachera|9.00
-Quattro formaggi|9.00
-Buenísima|10.00
-Siana|9.00
-Sabrosa|10.00
-Vegetal|9.00
-Atún, cebolla y rúcula|9.00
-Jiger|10.00
-Especial|11.00
-Cabramelizada y bacon|11.00
-Villette|10.50
-Tartufo y bacon|11.00
-Teriyaki|11.00
-Chef|12.00
+Patialvi|9.00|Jamón serrano, tomate, rúcula y queso
+Lachera|9.00|Jamón york, mozzarella, tomate y rúcula
+Quattro formaggi|9.00|Mozzarella, 4 quesos y rúcula
+Buenísima|10.00|Tomate, mozzarella, pesto de albahaca, 4 quesos, berenjena y queso de búfala
+Siana|9.00|Mozzarella, pesto de tomate seco, queso de cabra, jamón york y rúcula
+Sabrosa|10.00|Lechuga, tomate, tiras de pollo rebozado, mozzarella y salsa de yogur
+Vegetal|9.00|Mozzarella, salteado de verduras y queso gorgonzola
+Atún, cebolla y rúcula|9.00|Atún, cebolla morada, rúcula y mozzarella
+Jiger|10.00|Salsa barbacoa, mozzarella, carne picada, jamón york y bacon
+Especial|11.00|Lechuga, tomate, tiras de pollo rebozado, queso camembert, mozzarella y yogur
+Cabramelizada y bacon|11.00|Queso philadelphia, queso de cabra, cebolla dulce, miel, mozzarella y bacon
+Villete|10.50|Patatas fritas, salsa barbacoa, jamón, bacon y queso cheddar
+Tartufo y bacon|11.00|Trufa negra, salsa de boletus, champiñones y bacon
+Teriyaki|11.00|Salsa teriyaki, lechuga, aguacate, olivas negras, pollo y queso grana padano
+Chef|12.00|Salsa barbacoa, pulled pork, patatas crispy, jalapeños, jamón serrano y doble cheddar
 # Pizzas
-Margarita|9.00|Tomate, mozzarella y orégano
-New York|10.50
-Americana|9.50
-Americana Hot|10.50
-Hawaiana|10.50
-Reina|10.50
-Diavolo|10.00
-Pollo|10.00
-Pollo al pesto|11.50
-Chicken Salami|12.00
-4 Estaciones|12.00
-Barbacoa|12.00
-Sloopi|12.50
-Chicago|13.00
-Vegetal|11.00
-Fantástica|12.00
-Salmón|13.00
-4 Quesos|10.50
-Tartufa y bacon|12.50
-Tartufa|11.00
-Norcia|13.00
-Capri|10.50
-Sevilla|10.50
-Completa|12.00
-Carbonara|10.50
-Calzone|11.50
-Parma|11.00
-Al gusto|11.50|Tomate, mozzarella y 3 ingredientes a elegir (indícalos en la nota)
-Sorrento|11.00
-Casa Barbacoa|11.00
-Bacon|10.00
-Cabramelizada|11.50
-Hortelana|11.00
-Miramare|11.00
-Tartufata|13.00
-Villette|13.00|Base de nata, patatas fritas, camembert frito, bacon, queso y orégano
-Philadelphia|14.00
-Boloñesa|11.00
-Naranja y pistacho|13.00
-Hotdog|11.50
-Vainilla Custard|12.50
-Calzone del chef|12.50
+Margarita|9.00/11.00/13.00|Tomate, mozzarella y orégano
+New York|10.50/12.00/16.00|Tomate, mozzarella, jamón york y orégano
+Americana|9.50/11.00/15.00|Tomate, mozzarella, pepperoni y orégano
+Americana Hot|10.50/11.50/15.50|Tomate, mozzarella, anchoas, alcachofas, alcaparras, olivas y orégano
+Hawaiana|10.50/11.50/16.00|Tomate, mozzarella, jamón york, piña natural y orégano
+Reina|10.50/11.50/16.00|Salsa de tomate, mozzarella, jamón york, champiñones y olivas
+Diavolo|10.50/11.00/15.00|Salsa de tomate, mozzarella, chorizo picante, orégano y guindilla verde
+Pollo|10.00/11.50/15.00|Salsa de tomate, mozzarella, pollo, huevo, orégano y cebolla
+Pollo al pesto|11.50/13.50/17.50|Mozzarella, pesto verde de albahaca, salsa funghi y pollo
+Chicken Salami|12.00/13.50/17.50|Tomate, mozzarella, pollo frito, chorizo picante, cebolla, cherry, parmigiano y albahaca
+4 Estaciones|12.00/13.50/17.00|Tomate, mozzarella, jamón york, pimiento, alcachofa, champiñones y aceitunas
+Barbacoa|12.00/13.50/17.00|Salsa barbacoa, mozzarella, jamón york, bacon y carne picada
+Sloopi|12.50/14.00/17.00|Carne picada con salsa barbacoa, cebolla roja, pimiento verde y mozzarella
+Chicago|13.00/15.00/18.00|Carne picada con salsa barbacoa, cebolla roja, pimiento verde, queso cheddar y mozzarella
+Vegetal|11.00/13.00/16.00|Tomate, mozzarella, verdura salteada, pimiento verde y rojo, champiñones y cebolla
+Fantástica|12.00/14.00/18.00|Mozzarella, pesto de albahaca, berenjena, queso de búfala, tomate, emmental, cheddar y nata
+Salmón|13.00/15.00/18.00|Salmón ahumado, gambas, cebolla, queso gorgonzola, nata y eneldo
+4 Quesos|10.50/12.00/16.00|Salsa de tomate, mozzarella, cheddar, gorgonzola, emmental y orégano
+Tartufa y bacon|12.50/14.00/18.00|Mozzarella, champiñones, nata, mozzarella de búfala, bacon y trufa negra
+Tartufa|11.00/13.00/16.00|Mozzarella de búfala, champiñones, nata y trufa negra
+Norcia|13.00/14.00/18.00|Mozzarella, boletus, champiñones, nata, cherry, trufa negra, jamón serrano, parmesano y rúcula
+Capri|10.50/11.50/16.00|Tomate, mozzarella, pepperoni, queso de cabra y tomate seco
+Sevilla|10.50/11.50/15.00|Tomate, mozzarella, atún, cebolla, ajo y olivas negras
+Completa|12.00/14.00/17.00|Jamón york, tomate, mozzarella, atún, champiñones, pimiento, cebolla y aceitunas
+Carbonara|10.50/12.00/16.00|Bacon, huevo, mozzarella y nata
+Calzone|11.50|Pizza cerrada: tomate, mozzarella, pepperoni, jamón york y champiñones
+Parma|11.00/13.00/16.00|Tomate, mozzarella, jamón serrano, rúcula y queso parmesano
+Al gusto|11.50/14.00/17.00|Tomate, mozzarella y 3 ingredientes a elegir (indícalos en la nota)
+Sorrento|11.00/14.00/17.00|Salsa de tomate, mozzarella, jamón york, bacon y champiñones
+Casa Barbacoa|11.00/14.00/17.00|Carne picada, pollo, champiñones y salsa barbacoa
+Bacon|10.00/11.00/15.00|Tomate, mozzarella, bacon y orégano
+Cabramelizada|11.50/14.00/18.00|Nata, mozzarella, queso de cabra, cebolla caramelizada, cheddar, miel y orégano
+Hortelana|11.00/13.50/16.00|Tomate, mozzarella, jamón york, bacon, atún, huevo y orégano
+Miramare|11.00/13.00/16.00|Tomate, mozzarella, jamón york, salami, champiñones, pepperoni, cebolla y ajo
+Tartufata|13.00/14.50/18.50|Crema de trufa, mozzarella, champiñones, cebolla roja, grana padano, yema de huevo y rúcula
+Villete|13.00/14.50/18.50|Base de nata, patatas fritas, camembert frito, bacon, queso y orégano
+Philadelphia|14.00/15.00/19.00|Base de philadelphia con nata, bacon, patatas fritas y queso cheddar
+Boloñesa|11.00/13.00/16.00|Base de salsa boloñesa, bacon, jamón, queso y orégano
+Naranja y pistacho|13.00/14.00/16.00|Queso, semillas, aceite de oliva, burrata, pistacho y sirope de naranja
+Hotdog|11.50|Salsa de sobrasada, carne picada, frankfurt y queso cheddar
+Vainilla Custard|12.50/13.50/17.50|Nutella, semillas dulces, sirope de chocolate, pastilla dulce y vainilla custard
+Calzone del chef|12.50|Carne, pulled pork, salsa barbacoa, patatas crujientes, mozzarella y cheddar
 # Pastas
-4 quesos|9.50
-Carbonara|10.00
-Boloñesa|9.50
-Levrieron|10.50
-Salmón|11.00
-Pesto|10.50
-Crema de champiñón y trufa|11.00
-Porcini y tartufo|11.00
-Mixati|11.00
-Di mare|11.00
-Al ajillo|9.00
+4 quesos|9.50|Nata con los cuatro quesos más italianos
+Carbonara|10.00|Nata, parmigiano, huevo, panceta crujiente y pimienta negra
+Boloñesa|9.50|Salsa de tomate con carne de ternera y queso parmigiano
+Levrieron|10.50|Cebolla, champiñones, panceta, nata, cherry y parmigiano
+Salmón|11.00|Cebolla, salmón ahumado, caldo de pescado, tomate y gambas
+Pesto|10.50|Pesto de albahaca con piñones, queso parmigiano y aceite de oliva
+Crema de champiñón y trufa|11.00|Champiñones con panceta, cebolla, tomate cherry, trufa negra y parmigiano
+Porcini y tartufo|11.00|Cebolla, boletus, champiñones, setas, trufa, cherry y parmigiano
+Mixati|11.00|Salsa de setas, champiñones, pollo, nata, salsa de soja y parmigiano
+Di mare|11.00|Salsa de tomate, gambas, mejillones, almejas y vino blanco
+Al ajillo|9.00|Ajo fresco triturado, aceite de oliva y guindilla
 # Pasta al horno
-Lasaña boloñesa|10.50
-Penne amatriciana|10.50
-Penne 4 quesos gratinados|10.50
+Lasaña boloñesa|10.50|Carne de ternera, bechamel, mozzarella y parmigiano
+Penne amatriciana|10.50|Cebolla, bacon crujiente, parmigiano, mozzarella y salsa de tomate al horno
+Penne 4 quesos gratinados|10.50|Mezcla de 4 quesos, nata y mozzarella al horno
 Canelones|10.50
 # Pasta rellena
-Tortellini Delicius|11.00
-Tortelini Norcchi|11.00
-Raviolo tartufo|11.00
-Fiocchi formaggio e pere|11.00
-Ravioli alla bufala|11.50
-Fiocchi appetito|11.00
-Fiocchi verde|10.50
-Ravioli chef|11.00
-Ravioli con rabo de toro|13.00
-Ravioli gambón y puerro|13.50
+Tortellini Deliziosi|11.00|Rellenos de carne, con fundido de 4 quesos, tomate seco, rúcula, parmigiano y nata
+Tortellini Norcchi|11.00|Cebolla, ajo, carne picada, champiñones, salsa de tomate, nata, parmesano y albahaca fresca
+Raviolo tartufo|11.00|Rellenos de 4 quesos, con cebolla, taleggio, trufa negra, nata y parmigiano
+Fiocchi formaggio e pere|11.00|Rellenos de pera, con cremosa salsa de gorgonzola y nata
+Ravioli alla bufala|11.50|Rellenos de ricotta de búfala y espinacas, con cebolla, tomate natural, rúcula, salsa de tomate, búfala y parmesano
+Fiocchi appetito|11.00|Rellenos de gorgonzola, con salsa de setas, cherry, albahaca, nata y parmigiano
+Fiocchi verde|10.50|Rellenos de gorgonzola, con crema de pesto de albahaca, crema de 4 quesos y parmigiano
+Ravioli chef|11.00|Cebolla, jamón serrano, gorgonzola, tomate seco, cherry, pesto de albahaca, nata y parmesano
+Ravioli con rabo de toro|13.00|Cebolla, panceta, rúcula, ajo, boloñesa, champiñones, jamón serrano y nata (cubierto con masa de pizza)
+Ravioli gambón y puerro|13.50|Salsa napolitana, gambas, mejillones, almejas, salmón, caldo de pescado y vino blanco (cubierto con masa de pizza)
 # Hamburguesas
-Completa|11.50
-Angus|10.50
-Especial pollo|10.50
-De pollo completo|11.50
-Vegana|10.50
-Clásica|8.00
-Doble clásica|9.50
-Philadelphia|11.50
-4 quesos|11.00
-Serranita|11.50
-Tartufo di funghi|12.00
-Villette|11.00
-Attack|11.50
-Pollo crispy|12.50
-Son of the beach|12.50
-The Godfather 4 pisos|16.00
+Completa|11.50|Black angus, tomate, lechuga, bacon, queso, pepinillo, huevo y cebolla caramelizada
+Angus|10.50|Black angus con cebolla caramelizada, tomate, lechuga, pepinillo y queso cheddar
+Especial pollo|10.50|Pollo empanado con tomate, lechuga, queso cheddar y mahonesa
+De pollo completo|11.50|Pollo empanado con tomate, lechuga, huevo, bacon, queso y mahonesa
+Vegana|10.50|Guacamole, hash brown, lechuga, tomate, cebolla y queso cheddar
+Clásica|8.00|Carne de hamburguesa, lechuga, tomate y queso
+Doble clásica|9.50|Doble de carne, lechuga, tomate y queso
+Philadelphia|11.50|Black angus, philadelphia, cebolla caramelizada, tomate, lechuga y mahonesa
+4 quesos|11.00|Black angus con los cuatro quesos más italianos
+Serranita|11.50|Angus, jamón a la plancha, queso de cabra y mermelada de pimiento
+Tartufo di funghi|12.00|Angus, salsa de setas y trufa, parmesano y cebolla caramelizada
+Villete|11.00|Angus, rúcula, queso de cabra, bacon y cebolla caramelizada
+Attack|11.50|Angus, cebolla caramelizada con miel, barbacoa, patatas fritas, bacon, cebolla frita, pepinillos y doble cheddar
+Pollo crispy|12.50|Salsa césar, pollo crispy, lechuga, tomate, bacon, cebolla crujiente, aros de cebolla, nuggets chilli y cheddar
+Son of the beach|12.50|Angus, pulled pork, cheddar, jalapeños, aros de cebolla y salsa barbacoa
+The Godfather 4 pisos|16.00|Angus, bacon, cebolla frita, pulled pork, aros de cebolla, huevo, nuggets chilli, jalapeños y triple cheddar
 # Bocadillos
-Chivito|9.00
-Romano|9.00
-Villette especial|10.50
-Ternera|11.00
-Salmón|10.50
-Vegetal|10.50
-Brascada|9.50
+Chivito|9.00|Mahonesa, lechuga, tomate, lomo, bacon, queso cheddar y huevo
+Romano|9.00|Calamares a la romana y mahonesa
+Villete especial|10.50|Lechuga, tomate, cheddar, bacon, huevo, patatas fritas, salsa césar y pollo empanado
+Ternera|11.00|Salsa barbacoa, filete de ternera, pulled pork, bacon, jalapeños, patatas fritas y salsa cheddar
+Salmón|10.50|Salsa de miel y mostaza, gambas, salmón y burrata
+Vegetal|10.50|Guacamole, lechuga, tomate, cebolla, hash brown y cheddar
+Brascada|9.50|Salsa de sobrasada, ternera, jamón serrano y queso cheddar
 # Burritos
-De pollo|9.50
-Vegetal|9.00
-De salmón|10.00
-Del chef|11.50
+de pollo|9.50|Pollo, pimientos, cebolla, salsa de queso y guacamole
+vegetal|9.00|Salsa de tomate, verduras salteadas, gorgonzola y queso
+de salmón|10.00|Salsa de miel y mostaza, burrata, salmón, gorgonzola y mozzarella
+del chef|11.50|Ternera y pollo, pulled pork, patatas crispy, jalapeños, cheddar y salsa barbacoa
 # Plato combinado
 Pollo milanesa|14.00
 # Postres
@@ -372,7 +421,6 @@ Brownie de chocolate|7.50
 Tarta de zanahoria|7.00
 Tarrina Ben & Jerry 100 ml|4.50
 Tarrina Ben & Jerry 500 ml|9.50
-Tarrina Magnum 500 ml|9.50
 # Bebidas
 Lata 33 cl|1.60|Refresco en lata
 Bebida 2 L|3.00|Botella de refresco de 2 litros
@@ -485,12 +533,15 @@ Gulab Jamun (2 uds)|3.50
 Pistacho Kulfi|4.95
 Mango Kulfi|4.95
 `;
+const SIZE_NAMES = ['Mediana','Grande','Familiar'];
 const MENU = []; let _c = '';
 RAW.trim().split('\n').forEach(l => {
   l = l.trim(); if (!l) return;
   if (l[0]==='#') { _c = l.slice(1).trim(); return; }
   const [n,p,d] = l.split('|');
-  MENU.push({id:MENU.length+1, cat:_c, name:(PREFIX[_c]||'')+n, desc:d||'', price:parseFloat(p)});
+  const ps = p.split('/').map(parseFloat);
+  const sizes = ps.length>1 ? ps.map((v,i)=>({label:SIZE_NAMES[i], price:v})) : null;
+  MENU.push({id:MENU.length+1, cat:_c, name:(PREFIX[_c]||'')+n, desc:d||'', price:ps[0], sizes});
 });
 /* Menús con panel de elección: qué debe elegir el cliente en cada uno */
 const MENU_SPECS = {
@@ -620,7 +671,7 @@ function show(v){
 function applySettings(){
   const s = DB.settings();
   $('hName').textContent = s.name; document.title = s.name;
-  $('hSlogan').textContent = CONFIG.slogan; $('hHours').textContent = CONFIG.hours; $('hZone').textContent = CONFIG.zone;
+  $('hSlogan').textContent = CONFIG.slogan; $('fName').textContent = s.name; $('fSlogan').textContent = CONFIG.slogan;
   $('closedOrders').classList.toggle('hidden', s.kitchenOpen);
   $('closedBook').classList.toggle('hidden', s.bookingOpen);
   $('orderBtn').disabled = !s.kitchenOpen;
@@ -629,17 +680,23 @@ function applySettings(){
 
 /* ---------- Carta ---------- */
 function renderMenu(){
-  const chip = (a,l,on) => `<button ${a} class="px-3 py-1.5 rounded-full text-sm font-medium border ${on?'bg-ink text-white border-ink':'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'}">${l}</button>`;
-  $('groups').innerHTML = ['Todo',...Object.keys(GROUPS)].map(g=>chip(`data-act="grp" data-g="${g}"`,g,g===grp)).join('');
+  const chip = (a,l,on) => `<button ${a} class="px-3 py-1.5 rounded-full text-sm font-semibold border transition ${on?'bg-paprika text-white border-paprika shadow':'bg-white text-ink border-saffron hover:bg-saffron/30'}">${l}</button>`;
+  const tile = (g,label,img) => `<button data-act="grp" data-g="${g}" class="relative h-20 sm:h-24 rounded-2xl overflow-hidden text-left shadow ring-4 transition ${grp===g?'ring-paprika':'ring-transparent hover:ring-saffron'}">
+      ${img?`<img src="${img}" alt="" class="absolute inset-0 w-full h-full object-cover" loading="lazy">`:''}
+      <span class="absolute inset-0 ${img?'bg-gradient-to-t from-black/75 via-black/30 to-transparent':'bg-saffron'}"></span>
+      <span class="absolute bottom-2 left-3 font-extrabold text-lg ${img?'text-white':'text-ink'}">${label}</span></button>`;
+  $('groups').innerHTML = `<div class="grid grid-cols-3 gap-3 w-full">${tile('Pizzería','Pizzería',CONFIG.photos.pizzeria)}${tile('Cocina india','Cocina india',CONFIG.photos.india)}${tile('Todo','Toda la carta','')}</div>`;
   $('filters').innerHTML = grp==='Todo' ? '' : GROUPS[grp].map(c=>chip(`data-act="cat" data-c="${c}"`,c,c===cat)).join('');
   $('catNote').textContent = (grp!=='Todo' && CAT_NOTES[cat]) || '';
   const s = q.trim().toLowerCase();
   const list = MENU.filter(d => s ? (d.name+' '+d.desc).toLowerCase().includes(s) : (grp==='Todo' || d.cat===cat));
   $('menuGrid').innerHTML = list.length ? list.map(d=>`
-    <article class="bg-white rounded-xl border border-slate-200 p-4 flex flex-col justify-between gap-3">
-      <div><div class="flex justify-between gap-3"><h3 class="font-bold text-ink">${esc(d.name)}</h3><span class="font-semibold text-paprika whitespace-nowrap">${eur(d.price)}</span></div>
+    <article class="bg-white rounded-2xl border-l-4 border-saffron shadow-sm hover:shadow-md transition p-4 flex flex-col justify-between gap-3">
+      <div><div class="flex justify-between gap-3"><h3 class="font-bold text-ink">${esc(d.name)}</h3><span class="font-bold text-paprika whitespace-nowrap">${d.sizes?'desde ':''}${eur(d.price)}</span></div>
       ${d.desc?`<p class="text-sm text-slate-600 mt-1">${esc(d.desc)}</p>`:''}</div>
-      <button data-act="add" data-id="${d.id}" class="btn border border-ink text-ink hover:bg-ink hover:text-white self-start">${MENU_SPECS[d.name]?'Elegir y añadir':'+ Añadir'}</button>
+      ${d.sizes
+        ? `<div class="grid grid-cols-3 gap-2">${d.sizes.map((z,i)=>`<button data-act="add" data-id="${d.id}" data-s="${i}" class="btn px-1 py-1.5 bg-saffron/25 hover:bg-saffron text-ink border border-saffron leading-tight"><span class="block text-xs font-medium">${z.label}</span>${eur(z.price)}</button>`).join('')}</div>`
+        : `<button data-act="add" data-id="${d.id}" class="btn bg-saffron hover:bg-paprika hover:text-white text-ink self-start">${MENU_SPECS[d.name]?'Elegir y añadir':'+ Añadir'}</button>`}
     </article>`).join('') : '<p class="text-sm text-slate-500">No hay platos con ese nombre.</p>';
 }
 
@@ -881,7 +938,12 @@ const ACTIONS = {
   grp: d => { grp = d.g; if (grp!=='Todo') cat = GROUPS[grp][0]; renderMenu(); },
   cat: d => { cat = d.c; renderMenu(); },
   type: d => { type = d.t; renderCart(); },
-  add: d => { const m = MENU.find(x=>x.id==d.id); if (MENU_SPECS[m.name]) openPanel(m); else addLine('i'+m.id, m.name, m.price, ''); },
+  add: d => {
+    const m = MENU.find(x=>x.id==d.id);
+    if (m.sizes && d.s!==undefined) { const z = m.sizes[+d.s]; addLine('i'+m.id+'|'+d.s, m.name, z.price, z.label); toast(m.name+' ('+z.label.toLowerCase()+') añadida'); }
+    else if (MENU_SPECS[m.name]) openPanel(m);
+    else { addLine('i'+m.id, m.name, m.price, ''); toast(m.name+' añadido'); }
+  },
   inc: d => { cart[d.id].qty++; renderCart(); },
   dec: d => { if (--cart[d.id].qty <= 0) delete cart[d.id]; renderCart(); },
   mpCancel: () => $('menuPanel').classList.add('hidden'),
@@ -916,7 +978,20 @@ $('pw').addEventListener('keydown', e => { if (e.key==='Enter') ACTIONS.login();
 /* =====================================================================
    7. ARRANQUE
    ===================================================================== */
-initBooking(); applySettings(); renderMenu(); renderCart(); show('menu');
+function renderInfo(){
+  const hours = CONFIG.hours.split(' · ').map(h=>`<p>${esc(h)}</p>`).join('');
+  const tel = p => `<a href="tel:+34${p.replace(/\D/g,'')}" class="hover:text-saffron">${esc(p)}</a>`;
+  const ig = 'https://www.instagram.com/'+CONFIG.instagram+'/';
+  $('heroImg').src = CONFIG.photos.hero;
+  $('hHours').innerHTML = hours; $('fHours').innerHTML = hours;
+  $('hZone').innerHTML = `<a href="${CONFIG.mapsUrl}" target="_blank" rel="noopener" class="underline hover:text-saffron">${esc(CONFIG.zone)}</a>`;
+  $('hPhones').innerHTML = 'Tel. ' + CONFIG.phones.map(tel).join(' · ');
+  $('igBtn').href = ig; $('igBtn').textContent = 'Instagram @'+CONFIG.instagram;
+  $('fIg').href = ig; $('fIg').textContent = 'Instagram @'+CONFIG.instagram;
+  $('fMap').href = CONFIG.mapsUrl; $('fMap').textContent = CONFIG.zone;
+  $('fPhones').innerHTML = CONFIG.phones.map(p=>`<p>${tel(p)}</p>`).join('');
+}
+renderInfo(); initBooking(); applySettings(); renderMenu(); renderCart(); show('menu');
 if (CLOUD) startCloud();
 </script>
 </body>
