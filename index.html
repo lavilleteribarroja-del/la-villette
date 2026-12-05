@@ -53,6 +53,7 @@ tailwind.config={theme:{extend:{colors:{ink:'#2b1d16',paprika:'#d4202c',saffron:
 
 <!-- ============ VISTA CLIENTE: CARTA Y PEDIDOS ============ -->
 <section id="v-menu">
+  <a id="lastTrack" class="hidden mb-5 flex items-center justify-between gap-3 rounded-xl bg-saffron/30 border border-saffron px-4 py-3 text-sm font-semibold text-ink hover:bg-saffron/50"></a>
   <div id="closedOrders" class="hidden mb-5 rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm font-medium">
     La cocina está cerrada ahora mismo. Puedes mirar la carta, pero no se aceptan pedidos hasta que reabramos.
   </div>
@@ -93,6 +94,14 @@ tailwind.config={theme:{extend:{colors:{ink:'#2b1d16',paprika:'#d4202c',saffron:
 </section>
 
 <!-- ============ VISTA CLIENTE: RESERVAS ============ -->
+<!-- ============ VISTA CLIENTE: SEGUIMIENTO DEL PEDIDO ============ -->
+<section id="v-track" class="hidden max-w-xl mx-auto">
+  <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+    <div id="trackBody"><p class="text-sm text-slate-500">Cargando el estado de tu pedido…</p></div>
+    <button data-act="tab" data-v="menu" class="btn border border-slate-300 hover:bg-slate-50 w-full mt-5">Volver a la carta</button>
+  </div>
+</section>
+
 <section id="v-book" class="hidden max-w-xl mx-auto">
   <div id="closedBook" class="hidden mb-5 rounded-xl bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm font-medium">
     Las reservas están cerradas temporalmente. Llámanos por teléfono si necesitas mesa.
@@ -205,7 +214,7 @@ const CONFIG = {
   hours: 'Lun–Jue 12:00–16:00 y 19:30–23:30 · Vie, Sáb, Dom y festivos 12:00–16:00 y 19:30–00:00 · Martes cerrado',
   zone: 'Calle Pizarro, 50 · Riba-roja de Túria',
   phones: ['960 813 560', '961 317 772', '632 270 914', '683 392 441'],
-  instagram: 'la_villete_50_bajo',   // usuario de Instagram (sin @)
+  instagram: 'la_villette_50_bajo',   // usuario de Instagram (sin @)
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Calle+Pizarro+50+Riba-roja+de+Turia',
   /* Fotos de la cabecera (Unsplash, uso libre). Cámbialas por fotos vuestras cuando las tengáis. */
   photos: {
@@ -593,14 +602,26 @@ const DB = {
   },
 
   getOrders(){ return this.read('orders',[]); },                    // LEER pedidos
-  addOrder(o){ const l=this.getOrders(); l.unshift(o); this.write('orders',l); return CLOUD ? withTimeout(fdb.collection('orders').doc(o.id).set(o)) : Promise.resolve(); },   // GUARDAR pedido nuevo
-  updateOrder(id,patch){ this.write('orders', this.getOrders().map(o=>o.id===id?{...o,...patch}:o)); if (CLOUD) fdb.collection('orders').doc(id).update(patch).catch(e=>toast('Error al guardar en la nube')); }, // CAMBIAR estado
+  async addOrder(o){   // GUARDAR pedido nuevo
+    const l=this.getOrders(); l.unshift(o); this.write('orders',l);
+    if (!CLOUD) return;
+    await withTimeout(fdb.collection('orders').doc(o.id).set(o));
+    // Estado público para el enlace de seguimiento: solo número, estado y tipo (sin datos personales)
+    if (o.track) await withTimeout(fdb.collection('tracking').doc(o.track).set({orderId:o.id, status:o.status, type:o.type, createdAt:o.createdAt})).catch(console.error);
+  },
+  updateOrder(id,patch){   // CAMBIAR estado (también actualiza el enlace de seguimiento del cliente)
+    const o = this.getOrders().find(x=>x.id===id);
+    this.write('orders', this.getOrders().map(x=>x.id===id?{...x,...patch}:x));
+    if (!CLOUD) return;
+    fdb.collection('orders').doc(id).update(patch).catch(e=>toast('Error al guardar en la nube'));
+    if (o && o.track && patch.status) fdb.collection('tracking').doc(o.track).update({status:patch.status}).catch(console.error);
+  },
 
   getReservations(){ return this.read('reservations',[]); },        // LEER reservas
   addReservation(r){ const l=this.getReservations(); l.push(r); this.write('reservations',l); return CLOUD ? withTimeout(fdb.collection('reservations').doc(r.id).set(r)) : Promise.resolve(); }, // GUARDAR reserva
   updateReservation(id,patch){ this.write('reservations', this.getReservations().map(r=>r.id===id?{...r,...patch}:r)); if (CLOUD) fdb.collection('reservations').doc(id).update(patch).catch(e=>toast('Error al guardar en la nube')); },
   clearAll(){
-    if (CLOUD) { this.getOrders().forEach(o=>fdb.collection('orders').doc(o.id).delete()); this.getReservations().forEach(r=>fdb.collection('reservations').doc(r.id).delete()); }
+    if (CLOUD) { this.getOrders().forEach(o=>{ fdb.collection('orders').doc(o.id).delete(); if (o.track) fdb.collection('tracking').doc(o.track).delete().catch(()=>{}); }); this.getReservations().forEach(r=>fdb.collection('reservations').doc(r.id).delete()); }
     this.write('orders',[]); this.write('reservations',[]); this.write('seq',{P:0,R:0});
   }
 };
@@ -662,7 +683,7 @@ function renderTabs(){
 }
 function show(v){
   view = v;
-  ['menu','book','admin'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
+  ['menu','book','admin','track'].forEach(x=>$('v-'+x).classList.toggle('hidden',x!==v));
   $('fab').classList.toggle('hidden', v!=='menu');
   if (v==='admin') renderAdmin();
   renderTabs();
@@ -749,6 +770,7 @@ async function placeOrder(){
     items: ids.map(k=>{const l=cart[k];return {id:k,name:l.name+(l.detail?' ('+l.detail+')':''),price:l.price,qty:l.qty}}),
     subtotal: t.sub, fee: t.fee, total: t.total
   };
+  if (CLOUD) order.track = newToken();
   $('orderBtn').disabled = true;
   try { await DB.addOrder(order); }   // <-- aquí se guarda el pedido (local + nube)
   catch(e) { applySettings(); return err('No se pudo enviar el pedido. Comprueba tu conexión o llámanos por teléfono.'); }
@@ -759,7 +781,13 @@ async function placeOrder(){
     <p class="mt-2">Tu número de pedido es <b class="text-paprika">${order.id}</b>.</p>
     <p class="text-sm text-slate-600 mt-2">${type==='delivery'?'Lo llevaremos a: '+esc(addr):'Puedes recogerlo en el local.'}</p>
     <p class="text-sm text-slate-600">Total a pagar: <b>${eur(order.total)}</b> · ${esc(order.payment)}.</p>
-    <p class="text-sm text-slate-600 mt-2">Te avisaremos si necesitamos confirmar algo por teléfono.</p>`;
+    <p class="text-sm text-slate-600 mt-2">Te avisaremos si necesitamos confirmar algo por teléfono.</p>
+    ${order.track?`<div class="mt-4 rounded-xl bg-saffron/25 border border-saffron p-3">
+      <p class="text-sm font-semibold text-ink">Sigue tu pedido en directo:</p>
+      <a href="${trackUrl(order.track)}" class="btn bg-paprika text-white hover:bg-red-700 w-full mt-2 inline-block text-center">Ver el estado de mi pedido</a>
+      <button data-act="copyTrack" data-url="${trackUrl(order.track)}" class="btn border border-slate-300 bg-white hover:bg-slate-50 w-full mt-2">Copiar enlace</button>
+      <p class="text-xs text-slate-600 mt-2">Guárdalo: el enlace es solo tuyo y se actualiza solo cuando cambia el estado.</p></div>`:''}`;
+  if (order.track) { try { localStorage.setItem('tasca_lastTrack', JSON.stringify({token:order.track, id:order.id, at:order.createdAt})); } catch(e){} renderLastTrack(); }
   $('modal').classList.remove('hidden');
   cart = {}; ['oNote','oName','oPhone','oAddr'].forEach(i=>$(i).value='');
   renderCart(); refresh();
@@ -930,11 +958,45 @@ function startCloud(){
   });
 }
 
+/* ---------- Seguimiento del pedido (enlace del cliente) ---------- */
+function newToken(){ const a=new Uint8Array(16); crypto.getRandomValues(a); return [...a].map(b=>b.toString(16).padStart(2,'0')).join(''); }
+function trackUrl(token){ return location.origin + location.pathname + '?pedido=' + token; }
+const TRACK_STEPS = {
+  delivery: [['Nuevo / Pendiente','Pedido recibido','Lo hemos recibido y enseguida lo revisamos.'],['En preparación','En preparación','Estamos cocinando tu pedido.'],['En reparto / Listo','En reparto','Tu pedido va de camino.'],['Completado','Entregado','¡Que aproveche!']],
+  pickup:   [['Nuevo / Pendiente','Pedido recibido','Lo hemos recibido y enseguida lo revisamos.'],['En preparación','En preparación','Estamos cocinando tu pedido.'],['En reparto / Listo','Listo para recoger','Ya puedes pasar a recogerlo por el local.'],['Completado','Recogido','¡Que aproveche!']]
+};
+let trackStatus = null;
+function renderTrack(t){
+  if (!t) { $('trackBody').innerHTML = '<h2 class="text-xl font-extrabold text-ink">No encontramos este pedido</h2><p class="text-sm text-slate-600 mt-2">Revisa que el enlace esté completo o llámanos y te informamos.</p>'; return; }
+  if (trackStatus && trackStatus!==t.status) { toast('Tu pedido ha cambiado: '+t.status); }
+  trackStatus = t.status;
+  const head = `<p class="text-sm text-slate-500">Pedido <b class="text-paprika">${esc(t.orderId)}</b> · ${t.type==='delivery'?'A domicilio':'Recoger en local'} · ${fmtDT(t.createdAt)}</p>`;
+  if (t.status==='Cancelado') { $('trackBody').innerHTML = head + '<h2 class="text-2xl font-extrabold text-red-700 mt-2">Pedido cancelado</h2><p class="text-sm text-slate-600 mt-2">Si tienes cualquier duda, llámanos: '+CONFIG.phones.slice(0,2).join(' · ')+'.</p>'; return; }
+  const steps = TRACK_STEPS[t.type] || TRACK_STEPS.delivery, cur = Math.max(0, steps.findIndex(s=>s[0]===t.status));
+  $('trackBody').innerHTML = head + `<h2 class="text-2xl font-extrabold text-ink mt-2">${steps[cur][1]}</h2><p class="text-slate-600">${steps[cur][2]}</p>
+    <ol class="mt-5 space-y-0">${steps.map((s,i)=>`<li class="flex gap-3 items-start">
+      <div class="flex flex-col items-center"><span class="w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${i<cur?'bg-green-600 text-white':i===cur?'bg-paprika text-white ring-4 ring-saffron':'bg-slate-200 text-slate-500'}">${i<cur?'✓':i+1}</span>${i<steps.length-1?`<span class="w-0.5 h-8 ${i<cur?'bg-green-600':'bg-slate-200'}"></span>`:''}</div>
+      <p class="pt-1 ${i<=cur?'font-semibold text-ink':'text-slate-400'}">${s[1]}</p></li>`).join('')}</ol>
+    <p class="text-xs text-slate-500 mt-4">Esta página se actualiza sola. ¿Dudas? Llámanos: ${CONFIG.phones.slice(0,2).join(' · ')}.</p>`;
+}
+function startTracking(token){
+  show('track');
+  if (!CLOUD) { $('trackBody').innerHTML = '<p class="text-sm text-slate-600">El seguimiento solo funciona con la web conectada a la nube.</p>'; return; }
+  fdb.collection('tracking').doc(token).onSnapshot(d => renderTrack(d.exists ? d.data() : null),
+    e => { console.error(e); renderTrack(null); });
+}
+function renderLastTrack(){
+  let lt = null; try { lt = JSON.parse(localStorage.getItem('tasca_lastTrack')||'null'); } catch(e){}
+  const el = $('lastTrack'), recent = lt && (Date.now()-lt.at) < 12*3600e3;
+  el.classList.toggle('hidden', !recent);
+  if (recent) { el.href = trackUrl(lt.token); el.innerHTML = `<span>Tienes un pedido reciente (${esc(lt.id)}). ¿Cómo va?</span><span class="text-paprika whitespace-nowrap">Ver estado →</span>`; }
+}
+
 /* =====================================================================
    6. EVENTOS (delegación)
    ===================================================================== */
 const ACTIONS = {
-  tab: d => show(d.v),
+  tab: d => { if (location.search.includes('pedido=')) history.replaceState(null,'',location.pathname); show(d.v); },
   grp: d => { grp = d.g; if (grp!=='Todo') cat = GROUPS[grp][0]; renderMenu(); },
   cat: d => { cat = d.c; renderMenu(); },
   type: d => { type = d.t; renderCart(); },
@@ -950,6 +1012,7 @@ const ACTIONS = {
   mpOk: confirmPanel,
   placeOrder, placeBooking,
   closeModal: () => $('modal').classList.add('hidden'),
+  copyTrack: d => { const done=()=>toast('Enlace copiado'); if (navigator.clipboard) navigator.clipboard.writeText(d.url).then(done,()=>prompt('Copia tu enlace:', d.url)); else prompt('Copia tu enlace:', d.url); },
   login: () => {
     if (CLOUD) {
       auth.signInWithEmailAndPassword($('pwEmail').value.trim(), $('pw').value)
@@ -991,8 +1054,10 @@ function renderInfo(){
   $('fMap').href = CONFIG.mapsUrl; $('fMap').textContent = CONFIG.zone;
   $('fPhones').innerHTML = CONFIG.phones.map(p=>`<p>${tel(p)}</p>`).join('');
 }
-renderInfo(); initBooking(); applySettings(); renderMenu(); renderCart(); show('menu');
+renderInfo(); initBooking(); applySettings(); renderMenu(); renderCart(); renderLastTrack(); show('menu');
 if (CLOUD) startCloud();
+const trackToken = new URLSearchParams(location.search).get('pedido');
+if (trackToken) startTracking(trackToken);
 </script>
 </body>
 </html>
